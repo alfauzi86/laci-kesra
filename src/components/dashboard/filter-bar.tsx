@@ -1,0 +1,58 @@
+import Link from "next/link";
+import {
+  STOCK_STATUSES,
+  STOCK_STATUS_LABEL,
+  buildDashboardHref,
+  type DashboardFilters,
+  type StockStatusFilter,
+} from "@/lib/inventory";
+import { cn } from "@/lib/utils";
+import { CategorySelect } from "./category-select";
+
+const STATUS_TABS: ReadonlyArray<{
+  value: StockStatusFilter;
+  label: string;
+}> = [
+  { value: "semua", label: "Semua" },
+  ...STOCK_STATUSES.map((status) => ({
+    value: status,
+    label: STOCK_STATUS_LABEL[status],
+  })),
+];
+
+export function FilterBar({ filters }: { filters: DashboardFilters }) {
+  return (
+    <section
+      aria-label="Filter barang"
+      className="mt-5 flex flex-col gap-3 sm:mt-6 sm:flex-row sm:items-center"
+    >
+      <nav
+        aria-label="Filter status stok"
+        className="grid flex-1 grid-cols-4 gap-1 rounded-2xl bg-[#eceeea] p-1"
+      >
+        {STATUS_TABS.map((tab) => {
+          const active = filters.status === tab.value;
+
+          return (
+            <Link
+              key={tab.value}
+              href={buildDashboardHref({ ...filters, status: tab.value })}
+              scroll={false}
+              aria-current={active ? "true" : undefined}
+              className={cn(
+                "inline-flex h-11 items-center justify-center rounded-xl px-1.5 text-[13px] font-semibold leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm",
+                active
+                  ? "bg-primary text-white shadow-sm"
+                  : "text-muted hover:bg-white/70 hover:text-ink",
+              )}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <CategorySelect filters={filters} />
+    </section>
+  );
+}

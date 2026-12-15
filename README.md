@@ -1,36 +1,112 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LACI KESRA
 
-## Getting Started
+**Layanan Administrasi dan Catatan Inventaris Kesra** — halaman publik ketersediaan barang habis pakai untuk Bagian Kesejahteraan Rakyat Kabupaten Kediri.
 
-First, run the development server:
+Tahap saat ini adalah daftar read-only tanpa login, menggunakan **data contoh** di dalam kode. Tujuannya agar pegawai dapat mengecek sisa stok sebelum mengajukan permintaan melalui petugas.
+
+## Menjalankan proyek
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run lint    # ESLint
+npm run build   # build produksi
+npm run start   # menjalankan hasil build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Fitur
 
-## Learn More
+- Pencarian berdasarkan nama, kode, deskripsi, atau kategori barang
+- Tab status: Semua, Tersedia, Menipis, Habis
+- Dropdown filter kategori
+- Filter tersimpan di URL (`?q=&kategori=&status=`), misalnya `/?q=pulpen&status=menipis`
+- Daftar ringkas dengan nama barang, kode dan kategori, sisa stok, serta status
+- Jumlah hasil, tombol Reset saat filter aktif, empty state dengan tombol hapus filter
+- Penanda “Data contoh” di header dan footer
+- Mobile-first: tombol dan kolom pencarian minimal 44px, teks utama 15–17px, input 16px agar tidak memicu zoom di iOS
 
-To learn more about Next.js, take a look at the following resources:
+Status stok tidak disimpan di data, melainkan dihitung dari `stock` dan `minStock`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Status   | Kondisi                        |
+| -------- | ------------------------------ |
+| Tersedia | `stock > minStock`             |
+| Menipis  | `0 < stock <= minStock`        |
+| Habis    | `stock <= 0`                   |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Struktur
 
-## Deploy on Vercel
+```text
+src/
+  app/
+    layout.tsx               # font, metadata, viewport
+    page.tsx                 # judul + Suspense untuk pencarian dan daftar
+    globals.css              # token warna Tailwind v4 dan gaya dasar
+  components/
+    brand.tsx                # logo laci dan wordmark LACI KESRA
+    site-header.tsx          # top bar + label "Data contoh"
+    site-footer.tsx
+    dashboard/
+      search-form.tsx        # client component pencarian (fallback GET)
+      filter-bar.tsx         # tab status (Link) + wrapper kategori
+      category-select.tsx    # dropdown kategori (client)
+      inventory-list.tsx     # daftar barang ringkas
+      empty-state.tsx
+      dashboard-content.tsx  # server component: filter, hasil, reset, keterangan
+      loading-skeletons.tsx  # fallback Suspense
+  data/
+    inventory.ts             # 24 barang aktif + 2 arsip nonaktif (contoh)
+  lib/
+    inventory.ts             # tipe, aturan status, filter, URL
+    inventory-repository.ts  # satu-satunya pintu akses data
+    format.ts                # format angka dan tanggal Indonesia
+    utils.ts
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Aturan data
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Data contoh terdiri dari 24 barang aktif dan 2 baris nonaktif. Repository hanya mengembalikan barang aktif, sehingga daftar selalu berisi 24 barang.
+- Baris nonaktif berguna untuk memastikan filter `isActive` di repository tetap bekerja saat data diganti.
+- Status, jumlah hasil, dan tanggal pembaruan dihitung dari data — tidak ada angka yang di-hardcode di komponen.
+
+## Mengganti data contoh ke Prisma + PostgreSQL
+
+UI tidak pernah mengimpor `src/data/inventory.ts` secara langsung. Semua akses lewat `getInventoryItems()` di `src/lib/inventory-repository.ts`.
+
+Bentuk `InventoryItem` di `src/lib/inventory.ts` sudah disiapkan agar sejajar dengan model Prisma:
+
+```prisma
+model Item {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  category    String
+  unit        String
+  stock       Int      @default(0)
+  minStock    Int      @default(0)
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+```
+
+Langkah lanjutan saat menghubungkan database:
+
+1. Tambahkan Prisma dan PostgreSQL (misalnya Neon/Supabase melalui Vercel Marketplace).
+2. Buat `prisma/schema.prisma` dan migrasi awal.
+3. Ganti isi `getInventoryItems()` dengan query Prisma `item.findMany({ where: { isActive: true } })`.
+4. Simpan koneksi memakai koneksi ber-pooling untuk runtime serverless Vercel, dan gunakan koneksi langsung untuk migrasi.
+5. Jalankan migrasi di luar proses build (CI atau sekali jalan), lalu deploy ke Vercel.
+
+Pada tahap ini belum ada dependensi database, environment variable, atau kredensial yang diperlukan. Halaman utama memakai Partial Prerender: kerangka halaman bersifat statis, sedangkan pencarian dan daftar barang dialirkan sesuai `searchParams`.
+
+## Catatan keamanan
+
+- Halaman hanya-baca, tanpa login, tanpa API mutasi.
+- Jangan menampilkan harga, vendor, lokasi penyimpanan detail, atau data pemohon di halaman publik.
+- Jika data asli nanti dianggap sensitif, tambahkan autentikasi atau pembatasan akses sebelum mengganti data contoh.
