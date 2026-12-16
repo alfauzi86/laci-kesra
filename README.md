@@ -30,6 +30,7 @@ npm run start   # menjalankan hasil build
 - Daftar ringkas dengan nama barang, kode dan kategori, sisa stok, serta status berbentuk pill
 - Jumlah hasil, tombol Reset saat filter aktif, empty state dengan tombol hapus filter
 - Header ringkas yang menempel saat halaman digulir
+- Tombol “Buat Permintaan” menuju halaman `/permintaan` (isi masih placeholder)
 - Penanda “Data contoh” di atas judul dan footer
 - Animasi masuk yang halus dan otomatis nonaktif saat `prefers-reduced-motion` aktif
 - Mobile-first: tombol dan kolom pencarian minimal 44px, teks utama 15–17px, input 16px agar tidak memicu zoom di iOS
@@ -48,7 +49,8 @@ Status stok tidak disimpan di data, melainkan dihitung dari `stock` dan `minStoc
 src/
   app/
     layout.tsx               # font, metadata, viewport
-    page.tsx                 # judul, ringkasan, Suspense pencarian dan daftar
+    page.tsx                 # judul, ringkasan, tombol permintaan, pencarian, dan daftar
+    permintaan/page.tsx      # halaman permintaan (placeholder)
     globals.css              # token warna, animasi, dan gaya dasar
   components/
     brand.tsx                # logo laci dan wordmark LACI KESRA
