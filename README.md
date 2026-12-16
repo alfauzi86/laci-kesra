@@ -27,6 +27,7 @@ npm run start   # menjalankan hasil build
 - Filter tersimpan di URL (`?q=&kategori=&status=`), misalnya `/?q=pulpen&status=menipis`
 - Daftar ringkas dengan nama barang, kode dan kategori, sisa stok, serta status
 - Jumlah hasil, tombol Reset saat filter aktif, empty state dengan tombol hapus filter
+- Tombol “Buat Permintaan” menuju halaman `/permintaan` (isi masih placeholder)
 - Penanda “Data contoh” di header dan footer
 - Mobile-first: tombol dan kolom pencarian minimal 44px, teks utama 15–17px, input 16px agar tidak memicu zoom di iOS
 
@@ -44,7 +45,8 @@ Status stok tidak disimpan di data, melainkan dihitung dari `stock` dan `minStoc
 src/
   app/
     layout.tsx               # font, metadata, viewport
-    page.tsx                 # judul + Suspense untuk pencarian dan daftar
+    page.tsx                 # judul, tombol permintaan, pencarian, dan daftar
+    permintaan/page.tsx      # halaman permintaan (placeholder)
     globals.css              # token warna Tailwind v4 dan gaya dasar
   components/
     brand.tsx                # logo laci dan wordmark LACI KESRA
