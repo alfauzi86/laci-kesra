@@ -2,7 +2,9 @@
 
 **Layanan Administrasi dan Catatan Inventaris Kesra** — halaman publik ketersediaan barang habis pakai untuk Bagian Kesejahteraan Rakyat Kabupaten Kediri.
 
-Tahap saat ini adalah daftar read-only tanpa login, menggunakan **data contoh** di dalam kode. Tujuannya agar pegawai dapat mengecek sisa stok sebelum mengajukan permintaan melalui petugas.
+Halaman publik berupa daftar read-only yang dapat diakses tanpa login, menggunakan **data contoh** di dalam kode. Tujuannya agar pegawai dapat mengecek sisa stok sebelum mengajukan permintaan melalui petugas.
+
+Halaman admin dilindungi login satu akun. Kredensial admin tidak disimpan dalam bentuk teks biasa; username dan password disimpan sebagai hash `scrypt` di environment variable.
 
 ## Menjalankan proyek
 
@@ -14,10 +16,35 @@ npm run dev
 Buka [http://localhost:3000](http://localhost:3000).
 
 ```bash
-npm run lint    # ESLint
-npm run build   # build produksi
-npm run start   # menjalankan hasil build
+npm run lint       # ESLint
+npm run build      # build produksi
+npm run start      # menjalankan hasil build
+npm run admin:hash # membuat hash kredensial admin
 ```
+
+## Login admin
+
+1. Salin `.env.example` menjadi `.env.local`.
+2. Jalankan `npm run admin:hash`, lalu masukkan username dan password admin. Password tidak ditampilkan saat diketik.
+3. Salin tiga nilai yang dihasilkan ke `.env.local`:
+   - `ADMIN_USERNAME_HASH` — hash username yang sudah dinormalisasi (trim dan huruf kecil)
+   - `ADMIN_PASSWORD_HASH` — hash password
+   - `ADMIN_SESSION_SECRET` — kunci acak 32 byte untuk menandatangani cookie sesi
+4. Jalankan ulang server pengembangan.
+
+Halaman yang tersedia:
+
+- `/admin/login` — form login admin
+- `/admin` — halaman admin, hanya dapat diakses dengan sesi yang valid
+
+Catatan keamanan:
+
+- Password tidak dienkripsi dua arah, melainkan di-hash satu arah dengan `scrypt` dan salt acak. Verifikasi dilakukan dengan pencocokan hash secara timing-safe.
+- Jangan menulis username, password, atau nilai hash asli ke repository. `.env.local` sudah diabaikan Git.
+- Jika environment variable belum diatur atau tidak valid, login gagal tertutup dan tidak memakai kredensial default.
+- Sesi disimpan di cookie `HttpOnly` bertanda tangan HMAC, berlaku 8 jam, dengan `SameSite=Lax` dan `Secure` di produksi. Logout menghapus cookie tersebut.
+- Percobaan login yang gagal dibatasi secara best-effort di memori (8 percobaan per 15 menit per IP). Pembatasan ini tidak dibagi antar-instance serverless.
+- Untuk produksi, atur ketiga environment variable tersebut di platform hosting, lalu jalankan ulang `npm run admin:hash` jika kredensial atau kunci sesi ingin diganti.
 
 ## Fitur
 
@@ -31,6 +58,7 @@ npm run start   # menjalankan hasil build
 - Jumlah hasil, tombol Reset saat filter aktif, empty state dengan tombol hapus filter
 - Header ringkas yang menempel saat halaman digulir
 - Tombol “Buat Permintaan” menuju halaman `/permintaan` (isi masih placeholder)
+- Halaman admin terproteksi login (`/admin/login` dan `/admin`) dengan tombol akses Admin/Login Admin di header
 - Penanda “Data contoh” di atas judul dan footer
 - Animasi masuk yang halus dan otomatis nonaktif saat `prefers-reduced-motion` aktif
 - Mobile-first: tombol dan kolom pencarian minimal 44px, teks utama 15–17px, input 16px agar tidak memicu zoom di iOS
@@ -52,9 +80,16 @@ src/
     page.tsx                 # judul, ringkasan, tombol permintaan, pencarian, dan daftar
     permintaan/page.tsx      # halaman permintaan (placeholder)
     globals.css              # token warna, animasi, dan gaya dasar
+    admin/
+      page.tsx               # halaman admin (wajib sesi)
+      actions.ts             # Server Action logout
+      login/
+        page.tsx             # halaman login admin
+        login-form.tsx       # form login (client component)
+        actions.ts           # Server Action login
   components/
     brand.tsx                # logo laci dan wordmark LACI KESRA
-    site-header.tsx          # header sticky ringkas
+    site-header.tsx          # header sticky ringkas + tombol Admin/Login Admin
     site-footer.tsx
     dashboard/
       search-form.tsx        # client component pencarian (fallback GET)
@@ -71,7 +106,12 @@ src/
     inventory.ts             # tipe, aturan status, filter, URL
     inventory-repository.ts  # satu-satunya pintu akses data
     format.ts                # format angka dan tanggal Indonesia
+    admin-auth.ts            # verifikasi kredensial + sesi admin
+    scrypt-hash.mjs          # hashing scrypt (dipakai aplikasi dan script)
+    login-rate-limit.ts      # pembatasan percobaan login best-effort
     utils.ts
+scripts/
+  hash-admin-account.mjs     # generator hash kredensial admin
 ```
 
 ### Aturan data
@@ -110,10 +150,11 @@ Langkah lanjutan saat menghubungkan database:
 4. Simpan koneksi memakai koneksi ber-pooling untuk runtime serverless Vercel, dan gunakan koneksi langsung untuk migrasi.
 5. Jalankan migrasi di luar proses build (CI atau sekali jalan), lalu deploy ke Vercel.
 
-Pada tahap ini belum ada dependensi database, environment variable, atau kredensial yang diperlukan. Halaman utama memakai Partial Prerender: kerangka halaman bersifat statis, sedangkan pencarian dan daftar barang dialirkan sesuai `searchParams`.
+Pada tahap ini belum ada dependensi database. Environment variable hanya diperlukan untuk autentikasi admin. Halaman utama memakai Partial Prerender: kerangka halaman bersifat statis, sedangkan pencarian dan daftar barang dialirkan sesuai `searchParams`.
 
 ## Catatan keamanan
 
-- Halaman hanya-baca, tanpa login, tanpa API mutasi.
+- Halaman publik hanya-baca dan tidak memiliki API mutasi. Halaman admin dilindungi sesi login.
 - Jangan menampilkan harga, vendor, lokasi penyimpanan detail, atau data pemohon di halaman publik.
 - Jika data asli nanti dianggap sensitif, tambahkan autentikasi atau pembatasan akses sebelum mengganti data contoh.
+- Setiap Server Action atau Route Handler admin baru wajib memeriksa sesi sendiri di server; pengecekan di halaman saja tidak cukup untuk melindungi mutasi data.
