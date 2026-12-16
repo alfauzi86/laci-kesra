@@ -72,7 +72,7 @@ export function SearchForm({
       role="search"
       aria-label="Cari barang"
       onSubmit={handleSubmit}
-      className="mt-5 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_1px_2px_rgba(24,34,30,0.04)] focus-within:border-primary/45 focus-within:ring-2 focus-within:ring-primary/10 sm:mt-6"
+      className="mt-5 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_1px_2px_rgba(24,34,30,0.04)] transition-[border-color,box-shadow] duration-200 focus-within:border-primary/45 focus-within:shadow-[0_2px_8px_rgba(28,91,71,0.08)] focus-within:ring-2 focus-within:ring-primary/10 sm:mt-6"
     >
       {category !== "semua" ? (
         <input type="hidden" name="kategori" value={category} />
@@ -97,7 +97,7 @@ export function SearchForm({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Cari barang atau kode"
+            placeholder="Cari barang"
             autoComplete="off"
             enterKeyHint="search"
             className={cn(
@@ -121,7 +121,7 @@ export function SearchForm({
           type="submit"
           disabled={isPending}
           aria-label={isPending ? "Mencari barang" : "Cari barang"}
-          className="inline-flex h-11 min-w-[68px] shrink-0 items-center justify-center rounded-xl bg-primary px-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-75"
+          className="inline-flex h-11 min-w-[68px] shrink-0 items-center justify-center rounded-xl bg-primary px-3.5 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-primary-strong active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-75 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {isPending ? (
             <LoaderCircle

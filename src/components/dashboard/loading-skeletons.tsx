@@ -31,11 +31,11 @@ export function ListSkeleton() {
           <span className="h-4 w-20 rounded-full bg-[#e6e9e6]" />
         </div>
 
-        <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+        <div className="divide-y divide-line/80 overflow-hidden rounded-3xl border border-line/80 bg-surface">
           {Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}
-              className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4"
+              className="flex items-start justify-between gap-3 px-4 py-4 sm:px-5"
             >
               <div className="flex-1 space-y-2">
                 <span className="block h-4 w-44 max-w-[85%] rounded-full bg-[#eef1ee]" />
@@ -43,7 +43,7 @@ export function ListSkeleton() {
               </div>
               <div className="flex flex-col items-end gap-2">
                 <span className="block h-4 w-14 rounded-full bg-[#eef1ee]" />
-                <span className="block h-3 w-16 rounded-full bg-[#f1f3f1]" />
+                <span className="block h-5 w-16 rounded-full bg-[#f1f3f1]" />
               </div>
             </div>
           ))}

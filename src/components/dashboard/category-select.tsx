@@ -42,7 +42,7 @@ export function CategorySelect({ filters }: { filters: DashboardFilters }) {
         onChange={handleChange}
         aria-busy={isPending}
         className={cn(
-          "h-11 w-full cursor-pointer appearance-none rounded-xl border border-line bg-surface pl-9 pr-9 text-base font-semibold text-ink outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 sm:text-sm",
+          "h-11 w-full cursor-pointer appearance-none rounded-xl border border-line bg-surface pl-9 pr-9 text-base font-semibold text-ink outline-none transition-[border-color,background-color,box-shadow,opacity] duration-150 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 motion-reduce:transition-none sm:text-sm",
           filters.category !== "semua" &&
             "border-primary/35 bg-primary-soft",
           isPending && "opacity-70",

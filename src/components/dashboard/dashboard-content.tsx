@@ -6,20 +6,21 @@ import {
   getLatestUpdatedAt,
   hasActiveFilters,
   parseDashboardFilters,
+  type InventoryItem,
   type SearchParamsPromise,
 } from "@/lib/inventory";
-import { getInventoryItems } from "@/lib/inventory-repository";
 import { EmptyState } from "./empty-state";
 import { FilterBar } from "./filter-bar";
 import { InventoryList } from "./inventory-list";
 
 export async function DashboardContent({
   searchParams,
+  items,
 }: {
   searchParams: SearchParamsPromise;
+  items: InventoryItem[];
 }) {
   const filters = parseDashboardFilters(await searchParams);
-  const items = await getInventoryItems();
   const visibleItems = filterInventory(items, filters);
   const filtersActive = hasActiveFilters(filters);
   const latestUpdatedAt = getLatestUpdatedAt(items);
@@ -63,7 +64,10 @@ export async function DashboardContent({
         {visibleItems.length === 0 ? (
           <EmptyState hasActiveFilters={filtersActive} />
         ) : (
-          <InventoryList items={visibleItems} />
+          <InventoryList
+            key={`${filters.query}|${filters.category}|${filters.status}`}
+            items={visibleItems}
+          />
         )}
 
         <p className="mt-3 px-1 text-[13px] leading-5 text-muted">

@@ -8,15 +8,30 @@ import {
 } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
 
-const STATUS_STYLE: Record<StockStatus, { text: string; dot: string }> = {
-  tersedia: { text: "text-ok", dot: "bg-ok-dot" },
-  menipis: { text: "text-warn", dot: "bg-warn-dot" },
-  habis: { text: "text-danger", dot: "bg-danger-dot" },
+const STATUS_STYLE: Record<
+  StockStatus,
+  { text: string; dot: string; badge: string }
+> = {
+  tersedia: {
+    text: "text-ok",
+    dot: "bg-ok-dot",
+    badge: "bg-ok/10",
+  },
+  menipis: {
+    text: "text-warn",
+    dot: "bg-warn-dot",
+    badge: "bg-warn/10",
+  },
+  habis: {
+    text: "text-danger",
+    dot: "bg-danger-dot",
+    badge: "bg-danger/10",
+  },
 };
 
 export function InventoryList({ items }: { items: InventoryItem[] }) {
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(24,34,30,0.04)]">
+    <ul className="animate-list-in divide-y divide-line/80 overflow-hidden rounded-3xl border border-line/80 bg-surface shadow-[0_1px_3px_rgba(24,34,30,0.05)] motion-reduce:animate-none">
       {items.map((item) => {
         const status = getStockStatus(item);
         const style = STATUS_STYLE[status];
@@ -24,7 +39,7 @@ export function InventoryList({ items }: { items: InventoryItem[] }) {
         return (
           <li
             key={item.id}
-            className="flex items-start justify-between gap-3 px-4 py-3.5 sm:gap-6 sm:px-5 sm:py-4"
+            className="flex items-start justify-between gap-3 px-4 py-4 sm:gap-6 sm:px-5"
           >
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-semibold leading-snug tracking-[-0.005em] text-ink sm:text-base">
@@ -38,7 +53,7 @@ export function InventoryList({ items }: { items: InventoryItem[] }) {
             </div>
 
             <div className="shrink-0 text-right">
-              <p className="text-[17px] font-bold leading-snug tracking-[-0.02em] text-ink tabular-nums sm:text-lg">
+              <p className="text-[18px] font-bold leading-snug tracking-[-0.02em] text-ink tabular-nums sm:text-lg">
                 {formatNumber(item.stock)}{" "}
                 <span className="text-[13px] font-medium tracking-normal text-muted">
                   {item.unit}
@@ -46,7 +61,8 @@ export function InventoryList({ items }: { items: InventoryItem[] }) {
               </p>
               <p
                 className={cn(
-                  "mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold leading-5",
+                  "mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-bold leading-4",
+                  style.badge,
                   style.text,
                 )}
               >

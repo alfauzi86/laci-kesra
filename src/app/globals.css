@@ -26,6 +26,31 @@
   --color-warn-dot: #e19a2b;
   --color-danger: #ac3728;
   --color-danger-dot: #d95845;
+
+  --animate-list-in: list-in 180ms ease-out both;
+  --animate-fade-up: fade-up 220ms ease-out both;
+
+  @keyframes list-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }
 
 @layer base {
@@ -35,6 +60,12 @@
 
   body {
     background-color: var(--color-canvas);
+    background-image: radial-gradient(
+      ellipse 90% 45% at 50% -10%,
+      rgba(28, 91, 71, 0.08),
+      transparent 70%
+    );
+    background-repeat: no-repeat;
     color: var(--color-ink);
     text-rendering: optimizeLegibility;
   }

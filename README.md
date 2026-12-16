@@ -25,9 +25,12 @@ npm run start   # menjalankan hasil build
 - Tab status: Semua, Tersedia, Menipis, Habis
 - Dropdown filter kategori
 - Filter tersimpan di URL (`?q=&kategori=&status=`), misalnya `/?q=pulpen&status=menipis`
-- Daftar ringkas dengan nama barang, kode dan kategori, sisa stok, serta status
+- Ringkasan jumlah barang Tersedia, Menipis, dan Habis
+- Daftar ringkas dengan nama barang, kode dan kategori, sisa stok, serta status berbentuk pill
 - Jumlah hasil, tombol Reset saat filter aktif, empty state dengan tombol hapus filter
-- Penanda “Data contoh” di header dan footer
+- Header ringkas yang menempel saat halaman digulir
+- Penanda “Data contoh” di atas judul dan footer
+- Animasi masuk yang halus dan otomatis nonaktif saat `prefers-reduced-motion` aktif
 - Mobile-first: tombol dan kolom pencarian minimal 44px, teks utama 15–17px, input 16px agar tidak memicu zoom di iOS
 
 Status stok tidak disimpan di data, melainkan dihitung dari `stock` dan `minStock`:
@@ -44,16 +47,17 @@ Status stok tidak disimpan di data, melainkan dihitung dari `stock` dan `minStoc
 src/
   app/
     layout.tsx               # font, metadata, viewport
-    page.tsx                 # judul + Suspense untuk pencarian dan daftar
-    globals.css              # token warna Tailwind v4 dan gaya dasar
+    page.tsx                 # judul, ringkasan, Suspense pencarian dan daftar
+    globals.css              # token warna, animasi, dan gaya dasar
   components/
     brand.tsx                # logo laci dan wordmark LACI KESRA
-    site-header.tsx          # top bar + label "Data contoh"
+    site-header.tsx          # header sticky ringkas
     site-footer.tsx
     dashboard/
       search-form.tsx        # client component pencarian (fallback GET)
       filter-bar.tsx         # tab status (Link) + wrapper kategori
       category-select.tsx    # dropdown kategori (client)
+      stock-summary.tsx      # ringkasan status stok
       inventory-list.tsx     # daftar barang ringkas
       empty-state.tsx
       dashboard-content.tsx  # server component: filter, hasil, reset, keterangan

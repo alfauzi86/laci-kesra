@@ -40,7 +40,7 @@ export function FilterBar({ filters }: { filters: DashboardFilters }) {
               scroll={false}
               aria-current={active ? "true" : undefined}
               className={cn(
-                "inline-flex h-11 items-center justify-center rounded-xl px-1.5 text-[13px] font-semibold leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm",
+                "inline-flex h-11 items-center justify-center rounded-xl px-1.5 text-[13px] font-semibold leading-none transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:active:scale-100 sm:text-sm",
                 active
                   ? "bg-primary text-white shadow-sm"
                   : "text-muted hover:bg-white/70 hover:text-ink",
