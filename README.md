@@ -57,8 +57,8 @@ Catatan keamanan:
 - Daftar ringkas dengan nama barang, kode dan kategori, sisa stok, serta status berbentuk pill
 - Jumlah hasil, tombol Reset saat filter aktif, empty state dengan tombol hapus filter
 - Header ringkas yang menempel saat halaman digulir
-- Tombol “Buat Permintaan” menuju halaman `/permintaan` (isi masih placeholder)
-- Halaman admin terproteksi login (`/admin/login` dan `/admin`) dengan tombol akses Admin/Login Admin di header
+- Tombol “Buat Permintaan” di header menuju halaman `/permintaan` (isi masih placeholder)
+- Halaman admin terproteksi login (`/admin/login` dan `/admin`); aksesnya lewat tautan kecil “Login Admin” di footer
 - Penanda “Data contoh” di atas judul dan footer
 - Animasi masuk yang halus dan otomatis nonaktif saat `prefers-reduced-motion` aktif
 - Mobile-first: tombol dan kolom pencarian minimal 44px, teks utama 15–17px, input 16px agar tidak memicu zoom di iOS
@@ -89,8 +89,8 @@ src/
         actions.ts           # Server Action login
   components/
     brand.tsx                # logo laci dan wordmark LACI KESRA
-    site-header.tsx          # header sticky ringkas + tombol Admin/Login Admin
-    site-footer.tsx
+    site-header.tsx          # header sticky ringkas + tombol Buat Permintaan
+    site-footer.tsx          # info data contoh + tautan Login Admin
     dashboard/
       search-form.tsx        # client component pencarian (fallback GET)
       filter-bar.tsx         # tab status (Link) + wrapper kategori

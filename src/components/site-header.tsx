@@ -1,4 +1,4 @@
-import { LogIn } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 
@@ -15,13 +15,12 @@ export function SiteHeader() {
         </Link>
 
         <Link
-          href="/admin/login"
-          aria-label="Login Admin"
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink transition-[border-color,background-color,color,transform] duration-150 hover:border-primary/30 hover:bg-primary-soft hover:text-primary active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-3.5"
+          href="/permintaan"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 text-[13px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-primary-strong active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:active:scale-100 sm:gap-2 sm:px-3.5 sm:text-sm"
         >
-          <LogIn className="size-4" aria-hidden="true" />
-          <span className="sm:hidden">Admin</span>
-          <span className="hidden sm:inline">Login Admin</span>
+          <FilePlus2 className="size-4" aria-hidden="true" />
+          <span className="sm:hidden">Permintaan</span>
+          <span className="hidden sm:inline">Buat Permintaan</span>
         </Link>
       </div>
     </header>

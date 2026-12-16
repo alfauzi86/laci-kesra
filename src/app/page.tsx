@@ -1,5 +1,3 @@
-import { FilePlus2 } from "lucide-react";
-import Link from "next/link";
 import { Suspense } from "react";
 import { DashboardContent } from "@/components/dashboard/dashboard-content";
 import {
@@ -53,14 +51,6 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </p>
 
           <StockSummary items={items} />
-
-          <Link
-            href="/permintaan"
-            className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-[15px] font-semibold text-white shadow-[0_2px_8px_rgba(28,91,71,0.16)] transition-[background-color,box-shadow,transform] duration-150 hover:bg-primary-strong hover:shadow-[0_3px_12px_rgba(28,91,71,0.2)] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:active:scale-100 sm:mt-4 sm:w-auto sm:px-5"
-          >
-            <FilePlus2 className="size-[18px]" aria-hidden="true" />
-            Buat Permintaan
-          </Link>
 
           <Suspense fallback={<SearchSkeleton />}>
             <SearchSection searchParams={searchParams} />
