@@ -24,7 +24,7 @@ export function FilterBar({ filters }: { filters: DashboardFilters }) {
   return (
     <section
       aria-label="Filter barang"
-      className="mt-5 flex flex-col gap-3 sm:mt-6 sm:flex-row sm:items-center"
+      className="sticky top-0 z-30 -mx-4 mt-2 flex flex-col gap-2.5 border-b border-line/70 bg-canvas/95 px-4 pb-3 pt-3 backdrop-blur-md sm:-mx-6 sm:mt-3 sm:flex-row sm:items-center sm:gap-3 sm:px-6"
     >
       <nav
         aria-label="Filter status stok"
