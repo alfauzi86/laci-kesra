@@ -89,7 +89,7 @@ src/
         actions.ts           # Server Action login
   components/
     brand.tsx                # logo laci dan wordmark LACI KESRA
-    site-header.tsx          # header sticky ringkas + tombol Buat Permintaan
+    site-header.tsx          # header sticky ringkas + tombol Buat Permintaan + kepanjangan LACI KESRA
     site-footer.tsx          # info data contoh + tautan Login Admin
     dashboard/
       search-form.tsx        # client component pencarian (fallback GET)

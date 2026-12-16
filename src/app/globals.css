@@ -53,6 +53,16 @@
   }
 }
 
+:root {
+  --header-height: 60px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --header-height: 72px;
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
