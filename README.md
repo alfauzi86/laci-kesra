@@ -24,6 +24,7 @@ npm run start   # menjalankan hasil build
 - Pencarian berdasarkan nama, kode, deskripsi, atau kategori barang
 - Tab status: Semua, Tersedia, Menipis, Habis
 - Dropdown filter kategori
+- Tab status dan filter kategori menempel di atas layar saat daftar digulir
 - Filter tersimpan di URL (`?q=&kategori=&status=`), misalnya `/?q=pulpen&status=menipis`
 - Ringkasan jumlah barang Tersedia, Menipis, dan Habis
 - Daftar ringkas dengan nama barang, kode dan kategori, sisa stok, serta status berbentuk pill
