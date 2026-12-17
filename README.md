@@ -57,7 +57,15 @@ Catatan keamanan:
 - Daftar ringkas dengan nama barang, kode dan kategori, sisa stok, serta status berbentuk pill
 - Jumlah hasil, tombol Reset saat filter aktif, empty state dengan tombol hapus filter
 - Header ringkas yang menempel saat halaman digulir
-- Tombol “Buat Permintaan” di header menuju halaman `/permintaan` (isi masih placeholder)
+- Tombol “Buat Permintaan” di header menuju halaman `/permintaan`
+- Formulir permintaan di `/permintaan`:
+  - Nomor permintaan terisi otomatis dengan pola `PRM-YYYY-MM-NNNN` dan tidak dapat diedit; nomor aktif disimpan sementara di `localStorage` agar tetap sama saat halaman dimuat ulang
+  - Tanggal permintaan terisi otomatis (zona Asia/Jakarta) dan tetap dapat diubah
+  - Dropdown nama pegawai berisi data contoh
+  - Tombol “Tambah Barang” membuka dialog berisi dropdown kategori (default “Semua kategori”), kotak pencarian barang, dan daftar barang dengan sisa stok serta status Tersedia/Menipis/Habis; barang berstatus Habis tidak dapat dipilih dan barang yang sudah ditambahkan ditandai
+  - Setelah barang dipilih, muncul langkah isi jumlah (minimal 1, maksimal sisa stok) sebelum barang masuk ke daftar “Barang Diminta”
+  - Kotak daftar barang diminta dengan empty state
+  - Tombol aksi di bawah formulir: “Reset” mengosongkan kembali isian, “Batal” membatalkan pengisian dan kembali ke halaman utama, serta “Kirim Permintaan” yang memvalidasi kelengkapan isian (tanggal, nama, minimal satu barang) dan menampilkan pesan berhasil sementara (belum ada penyimpanan data)
 - Halaman admin terproteksi login (`/admin/login` dan `/admin`); aksesnya lewat tautan kecil “Login Admin” di footer
 - Penanda “Data contoh” di atas judul dan footer
 - Animasi masuk yang halus dan otomatis nonaktif saat `prefers-reduced-motion` aktif
@@ -78,7 +86,7 @@ src/
   app/
     layout.tsx               # font, metadata, viewport
     page.tsx                 # judul, ringkasan, tombol permintaan, pencarian, dan daftar
-    permintaan/page.tsx      # halaman permintaan (placeholder)
+    permintaan/page.tsx      # halaman permintaan: judul + formulir permintaan
     globals.css              # token warna, animasi, dan gaya dasar
     admin/
       page.tsx               # halaman admin (wajib sesi)
@@ -91,6 +99,7 @@ src/
     brand.tsx                # logo laci dan wordmark LACI KESRA
     site-header.tsx          # header sticky ringkas + tombol Buat Permintaan + kepanjangan LACI KESRA
     site-footer.tsx          # info data contoh + tautan Login Admin
+    stock-status-badge.tsx   # pill status stok (Tersedia/Menipis/Habis)
     dashboard/
       search-form.tsx        # client component pencarian (fallback GET)
       filter-bar.tsx         # tab status (Link) + wrapper kategori
@@ -100,11 +109,17 @@ src/
       empty-state.tsx
       dashboard-content.tsx  # server component: filter, hasil, reset, keterangan
       loading-skeletons.tsx  # fallback Suspense
+    permintaan/
+      permintaan-form.tsx    # client component: formulir permintaan
+      item-picker.tsx        # client component: dialog tambah barang (kategori, cari, jumlah)
   data/
     inventory.ts             # 24 barang aktif + 2 arsip nonaktif (contoh)
+    employees.ts             # data contoh nama pegawai
   lib/
     inventory.ts             # tipe, aturan status, filter, URL
-    inventory-repository.ts  # satu-satunya pintu akses data
+    inventory-repository.ts  # satu-satunya pintu akses data barang
+    employee-repository.ts   # satu-satunya pintu akses data pegawai
+    permintaan.ts            # tipe, nomor permintaan, tanggal, snapshot browser
     format.ts                # format angka dan tanggal Indonesia
     admin-auth.ts            # verifikasi kredensial + sesi admin
     scrypt-hash.mjs          # hashing scrypt (dipakai aplikasi dan script)
