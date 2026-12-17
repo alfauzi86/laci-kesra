@@ -1,14 +1,10 @@
-export const CATEGORIES = [
-  { slug: "atk", name: "ATK" },
-  { slug: "kertas-arsip", name: "Kertas & Arsip" },
-  { slug: "tinta-printer", name: "Tinta & Printer" },
-  { slug: "konsumsi-rapat", name: "Konsumsi Rapat" },
-  { slug: "kebersihan", name: "Kebersihan" },
-  { slug: "peralatan-kantor", name: "Peralatan Kantor" },
-] as const;
+export type CategoryOption = {
+  slug: string;
+  name: string;
+};
 
-export type CategorySlug = (typeof CATEGORIES)[number]["slug"];
-export type CategoryFilter = CategorySlug | "semua";
+export type CategoryFilter = string;
+export type CategorySlug = string;
 
 export const STOCK_STATUSES = ["tersedia", "menipis", "habis"] as const;
 export type StockStatus = (typeof STOCK_STATUSES)[number];
@@ -24,7 +20,8 @@ export type InventoryItem = {
   id: string;
   code: string;
   name: string;
-  category: CategorySlug;
+  category: string;
+  categoryName: string;
   unit: string;
   stock: number;
   minStock: number;
@@ -44,30 +41,29 @@ export type SearchParamsPromise = Promise<RawSearchParams>;
 
 const MAX_QUERY_LENGTH = 80;
 
-export function isCategorySlug(value: string | undefined): value is CategorySlug {
-  return CATEGORIES.some((category) => category.slug === value);
-}
-
 export function isStockStatus(value: string | undefined): value is StockStatus {
   return STOCK_STATUSES.some((status) => status === value);
-}
-
-export function getCategoryName(slug: CategorySlug): string {
-  return CATEGORIES.find((category) => category.slug === slug)?.name ?? slug;
 }
 
 function firstValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-export function parseDashboardFilters(params: RawSearchParams): DashboardFilters {
+export function parseDashboardFilters(
+  params: RawSearchParams,
+  categories: readonly CategoryOption[],
+): DashboardFilters {
   const rawQuery = firstValue(params.q) ?? "";
   const rawCategory = firstValue(params.kategori);
   const rawStatus = firstValue(params.status);
+  const validCategory =
+    rawCategory && categories.some((category) => category.slug === rawCategory)
+      ? rawCategory
+      : "semua";
 
   return {
     query: rawQuery.trim().slice(0, MAX_QUERY_LENGTH),
-    category: isCategorySlug(rawCategory) ? rawCategory : "semua",
+    category: validCategory,
     status: isStockStatus(rawStatus) ? rawStatus : "semua",
   };
 }
@@ -127,9 +123,7 @@ function matchesQuery(item: InventoryItem, normalizedQuery: string): boolean {
   }
 
   const searchableText = normalizeSearchText(
-    [item.name, item.code, item.description, getCategoryName(item.category)].join(
-      " ",
-    ),
+    [item.name, item.code, item.description, item.categoryName].join(" "),
   );
 
   return normalizedQuery
@@ -137,10 +131,10 @@ function matchesQuery(item: InventoryItem, normalizedQuery: string): boolean {
     .every((term) => searchableText.includes(term));
 }
 
-export function filterInventory(
-  items: InventoryItem[],
+export function filterInventory<T extends InventoryItem>(
+  items: T[],
   filters: DashboardFilters,
-): InventoryItem[] {
+): T[] {
   const normalizedQuery = normalizeSearchText(filters.query);
 
   return items.filter((item) => {

@@ -1,7 +1,6 @@
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { formatNumber } from "@/lib/format";
 import {
-  getCategoryName,
   getStockStatus,
   type InventoryItem,
 } from "@/lib/inventory";
@@ -24,7 +23,7 @@ export function InventoryList({ items }: { items: InventoryItem[] }) {
               <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-muted">
                 <span className="font-mono font-medium">{item.code}</span>
                 <span aria-hidden="true">·</span>
-                <span>{getCategoryName(item.category)}</span>
+                <span>{item.categoryName}</span>
               </p>
             </div>
 

@@ -3,6 +3,7 @@ import {
   STOCK_STATUSES,
   STOCK_STATUS_LABEL,
   buildDashboardHref,
+  type CategoryOption,
   type DashboardFilters,
   type StockStatusFilter,
 } from "@/lib/inventory";
@@ -20,7 +21,13 @@ const STATUS_TABS: ReadonlyArray<{
   })),
 ];
 
-export function FilterBar({ filters }: { filters: DashboardFilters }) {
+export function FilterBar({
+  filters,
+  categories,
+}: {
+  filters: DashboardFilters;
+  categories: readonly CategoryOption[];
+}) {
   return (
     <section
       aria-label="Filter barang"
@@ -52,7 +59,7 @@ export function FilterBar({ filters }: { filters: DashboardFilters }) {
         })}
       </nav>
 
-      <CategorySelect filters={filters} />
+      <CategorySelect filters={filters} categories={categories} />
     </section>
   );
 }

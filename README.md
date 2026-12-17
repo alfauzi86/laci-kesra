@@ -1,26 +1,49 @@
 # LACI KESRA
 
-**Layanan Administrasi dan Catatan Inventaris Kesra** — halaman publik ketersediaan barang habis pakai untuk Bagian Kesejahteraan Rakyat Kabupaten Kediri.
+**Layanan Administrasi dan Catatan Inventaris Kesra** — aplikasi ketersediaan barang habis pakai dan pengajuan permintaan untuk Bagian Kesejahteraan Rakyat Kabupaten Kediri.
 
-Halaman publik berupa daftar read-only yang dapat diakses tanpa login, menggunakan **data contoh** di dalam kode. Tujuannya agar pegawai dapat mengecek sisa stok sebelum mengajukan permintaan melalui petugas.
+Halaman publik dapat diakses tanpa login: pegawai mengecek sisa stok, mengirim permintaan barang, lalu melacak status permintaan dengan nomor yang dibuat otomatis. Pengelolaan data (permintaan, barang, stok, kategori, pegawai, laporan) dilakukan di halaman admin yang dilindungi login satu akun.
 
-Halaman admin dilindungi login satu akun. Kredensial admin tidak disimpan dalam bentuk teks biasa; username dan password disimpan sebagai hash `scrypt` di environment variable.
+Data disimpan di database melalui **Prisma**. Untuk pengembangan lokal digunakan **SQLite** (`prisma/dev.db`); skema dibuat portabel agar mudah dipindahkan ke PostgreSQL untuk produksi.
+
+Kredensial admin tidak disimpan dalam bentuk teks biasa; username dan password disimpan sebagai hash `scrypt` di environment variable.
 
 ## Menjalankan proyek
 
 ```bash
 npm install
+npm run db:migrate   # membuat/menyinkronkan database lokal
+npm run db:seed      # mengisi data contoh awal (opsional)
 npm run dev
 ```
 
 Buka [http://localhost:3000](http://localhost:3000).
 
+Salin `.env.example` menjadi `.env` (jika belum ada) dan pastikan berisi `DATABASE_URL="file:./dev.db"`.
+
+Script yang tersedia:
+
 ```bash
-npm run lint       # ESLint
-npm run build      # build produksi
-npm run start      # menjalankan hasil build
-npm run admin:hash # membuat hash kredensial admin
+npm run lint        # ESLint
+npm run build       # build produksi
+npm run start       # menjalankan hasil build
+npm run admin:hash  # membuat hash kredensial admin
+npm run db:generate # generate Prisma Client
+npm run db:migrate  # buat/jalankan migrasi (development)
+npm run db:deploy   # jalankan migrasi yang sudah ada (produksi)
+npm run db:seed     # isi ulang data contoh (menghapus data yang ada)
+npm run db:reset    # reset database + seed ulang (development)
 ```
+
+## Database
+
+- Skema: `prisma/schema.prisma` — model `Category`, `Employee`, `Item`, `Permintaan`, `PermintaanItem`, `StockMovement`, `RequestCounter`.
+- Migrasi: `prisma/migrations/`.
+- Seed: `prisma/seed.ts` (6 kategori, 26 barang, 8 pegawai). **Perhatian:** seed menghapus seluruh isi tabel sebelum mengisi ulang.
+- File database lokal `prisma/dev.db` tidak diikutsertakan ke Git.
+- Status permintaan disimpan sebagai string (`MENUNGGU`, `DISETUJUI`, `DITOLAK`, `SELESAI`) agar portabel antara SQLite dan PostgreSQL.
+- Stok barang hanya berubah melalui transaksi yang juga mencatat `StockMovement`: stok awal/masuk (`MASUK`), keluar (`KELUAR`), penyesuaian (`PENYESUAIAN`), dan persetujuan permintaan (`PERMINTAAN`).
+- Nomor permintaan dibuat di server dalam transaksi dengan pola `PRM-YYYY-MM-NNNN` (periode bulan Asia/Jakarta) dan tidak dapat diubah pengguna.
 
 ## Login admin
 
@@ -34,10 +57,20 @@ npm run admin:hash # membuat hash kredensial admin
 
 Halaman yang tersedia:
 
+- `/` — dashboard publik ketersediaan barang (pencarian, filter kategori, status stok)
+- `/permintaan` — formulir pengajuan permintaan barang
+- `/lacak` — pelacakan status permintaan berdasarkan nomor (tanpa identitas pegawai)
 - `/admin/login` — form login admin
-- `/admin` — halaman admin, hanya dapat diakses dengan sesi yang valid
+- `/admin` — ringkasan permintaan dan stok yang perlu perhatian
+- `/admin/permintaan` — daftar dan pengelolaan permintaan (setujui, tolak, selesaikan)
+- `/admin/permintaan/[id]` — detail permintaan
+- `/admin/barang` — daftar barang, tambah/ubah barang, atur stok
+- `/admin/barang/[id]` — detail barang dan riwayat stok
+- `/admin/pegawai` — kelola pegawai (aktif/nonaktif)
+- `/admin/kategori` — kelola kategori barang
+- `/admin/laporan` — laporan permintaan dengan filter dan ekspor CSV
 
-Catatan keamanan:
+Catatan keamanan admin:
 
 - Password tidak dienkripsi dua arah, melainkan di-hash satu arah dengan `scrypt` dan salt acak. Verifikasi dilakukan dengan pencocokan hash secara timing-safe.
 - Jangan menulis username, password, atau nilai hash asli ke repository. `.env.local` sudah diabaikan Git.
@@ -48,26 +81,47 @@ Catatan keamanan:
 
 ## Fitur
 
+### Dashboard publik (`/`)
+
 - Pencarian berdasarkan nama, kode, deskripsi, atau kategori barang
 - Tab status: Semua, Tersedia, Menipis, Habis
-- Dropdown filter kategori
+- Dropdown filter kategori yang diambil dari database
 - Tab status dan filter kategori menempel di atas layar saat daftar digulir
 - Filter tersimpan di URL (`?q=&kategori=&status=`), misalnya `/?q=pulpen&status=menipis`
 - Ringkasan jumlah barang Tersedia, Menipis, dan Habis
 - Daftar ringkas dengan nama barang, kode dan kategori, sisa stok, serta status berbentuk pill
 - Jumlah hasil, tombol Reset saat filter aktif, empty state dengan tombol hapus filter
-- Header ringkas yang menempel saat halaman digulir
-- Tombol “Buat Permintaan” di header menuju halaman `/permintaan`
-- Formulir permintaan di `/permintaan`:
-  - Nomor permintaan terisi otomatis dengan pola `PRM-YYYY-MM-NNNN` dan tidak dapat diedit; nomor aktif disimpan sementara di `localStorage` agar tetap sama saat halaman dimuat ulang
-  - Tanggal permintaan terisi otomatis (zona Asia/Jakarta) dan tetap dapat diubah
-  - Dropdown nama pegawai berisi data contoh
-  - Tombol “Tambah Barang” membuka dialog berisi dropdown kategori (default “Semua kategori”), kotak pencarian barang, dan daftar barang dengan sisa stok serta status Tersedia/Menipis/Habis; barang berstatus Habis tidak dapat dipilih dan barang yang sudah ditambahkan ditandai
-  - Setelah barang dipilih, muncul langkah isi jumlah (minimal 1, maksimal sisa stok) sebelum barang masuk ke daftar “Barang Diminta”
-  - Kotak daftar barang diminta dengan empty state
-  - Tombol aksi di bawah formulir: “Reset” mengosongkan kembali isian, “Batal” membatalkan pengisian dan kembali ke halaman utama, serta “Kirim Permintaan” yang memvalidasi kelengkapan isian (tanggal, nama, minimal satu barang) dan menampilkan pesan berhasil sementara (belum ada penyimpanan data)
-- Halaman admin terproteksi login (`/admin/login` dan `/admin`); aksesnya lewat tautan kecil “Login Admin” di footer
-- Penanda “Data contoh” di atas judul dan footer
+
+### Permintaan barang (`/permintaan`)
+
+- Data pegawai aktif, barang aktif, dan kategori dimuat dari database
+- Tanggal permintaan terisi otomatis (zona Asia/Jakarta) dan tetap dapat diubah
+- Nomor permintaan dibuat otomatis oleh server saat permintaan berhasil dikirim (sebelum dikirim kolom nomor hanya berisi keterangan)
+- Dialog “Tambah Barang”: dropdown kategori, pencarian, daftar barang dengan sisa stok dan status; barang berstatus Habis tidak dapat dipilih dan barang yang sudah ditambahkan ditandai
+- Setelah barang dipilih, muncul langkah isi jumlah (minimal 1, maksimal sisa stok)
+- Validasi dilakukan di server (tanggal, pegawai aktif, ketersediaan barang, jumlah, stok); pesan kesalahan ditampilkan di field terkait
+- Setelah berhasil, nomor final ditampilkan beserta tautan untuk melacak permintaan; formulir direset
+- Tombol “Reset” mengosongkan isian, “Batal” kembali ke halaman utama, “Kirim Permintaan” mengirim data
+
+### Pelacakan (`/lacak`)
+
+- Cari permintaan berdasarkan nomor `PRM-YYYY-MM-NNNN`
+- Menampilkan status, tanggal, barang yang diminta, dan alasan penolakan bila ada
+- Tidak menampilkan identitas pemohon atau data pegawai
+
+### Admin
+
+- **Ringkasan** (`/admin`): kartu jumlah permintaan per status, daftar permintaan terbaru, dan daftar stok menipis/habis
+- **Permintaan**: tab status, pencarian nomor/nama pegawai, filter rentang tanggal, pagination; detail menampilkan stok terkini, peringatan bila stok kurang, serta aksi Setujui (stok otomatis berkurang + catatan stok), Tolak (alasan wajib), dan Selesaikan
+- **Barang**: filter/pencarian/pagination, tambah dan ubah barang (kode unik, kategori, satuan, stok minimum, deskripsi, status aktif), dialog Atur Stok (`MASUK`, `KELUAR`, `PENYESUAIAN`), serta detail dengan riwayat pergerakan stok
+- **Pegawai**: tambah, ubah nama, aktifkan/nonaktifkan (nama duplikat ditolak)
+- **Kategori**: tambah, ubah nama/slug/urutan, hapus (ditolak bila masih dipakai barang)
+- **Laporan**: filter rentang tanggal, status, pegawai; ringkasan jumlah; tautan ekspor CSV; route ekspor CSV juga dilindungi sesi admin
+- Konfirmasi aksi memakai dialog native `<dialog>`; perubahan data memakai Server Action yang memeriksa sesi admin
+
+### Aksesibilitas & tampilan
+
+- Token warna konsisten (`canvas`, `surface`, `ink`, `muted`, `line`, `primary`, `ok`, `warn`, `danger`, dan varian `-dot`/`-soft`)
 - Animasi masuk yang halus dan otomatis nonaktif saat `prefers-reduced-motion` aktif
 - Mobile-first: tombol dan kolom pencarian minimal 44px, teks utama 15–17px, input 16px agar tidak memicu zoom di iOS
 
@@ -82,44 +136,54 @@ Status stok tidak disimpan di data, melainkan dihitung dari `stock` dan `minStoc
 ## Struktur
 
 ```text
+prisma/
+  schema.prisma              # model database (kategori, pegawai, barang, permintaan, stok)
+  seed.ts                    # data contoh awal
+  migrations/                # migrasi Prisma
 src/
   app/
     layout.tsx               # font, metadata, viewport
-    page.tsx                 # judul, ringkasan, tombol permintaan, pencarian, dan daftar
-    permintaan/page.tsx      # halaman permintaan: judul + formulir permintaan
+    page.tsx                 # dashboard publik: ringkasan, pencarian, filter, daftar
+    permintaan/
+      page.tsx               # halaman permintaan
+      actions.ts             # Server Action simpan permintaan
+    lacak/page.tsx           # pelacakan permintaan publik
     globals.css              # token warna, animasi, dan gaya dasar
     admin/
-      page.tsx               # halaman admin (wajib sesi)
       actions.ts             # Server Action logout
       login/
         page.tsx             # halaman login admin
         login-form.tsx       # form login (client component)
         actions.ts           # Server Action login
+      (dashboard)/
+        layout.tsx           # shell admin (wajib sesi) + navigasi
+        page.tsx             # ringkasan admin
+        permintaan/          # daftar, detail, dan aksi permintaan
+        barang/              # daftar, detail riwayat stok, dan aksi barang
+        pegawai/             # kelola pegawai
+        kategori/            # kelola kategori
+        laporan/             # laporan + route ekspor CSV
   components/
     brand.tsx                # logo laci dan wordmark LACI KESRA
-    site-header.tsx          # header sticky ringkas + tombol Buat Permintaan + kepanjangan LACI KESRA
-    site-footer.tsx          # info data contoh + tautan Login Admin
+    site-header.tsx          # header sticky ringkas + tombol Buat Permintaan
+    site-footer.tsx          # info LACI KESRA + tautan Lacak Permintaan & Login Admin
     stock-status-badge.tsx   # pill status stok (Tersedia/Menipis/Habis)
-    dashboard/
-      search-form.tsx        # client component pencarian (fallback GET)
-      filter-bar.tsx         # tab status (Link) + wrapper kategori
-      category-select.tsx    # dropdown kategori (client)
-      stock-summary.tsx      # ringkasan status stok
-      inventory-list.tsx     # daftar barang ringkas
-      empty-state.tsx
-      dashboard-content.tsx  # server component: filter, hasil, reset, keterangan
-      loading-skeletons.tsx  # fallback Suspense
-    permintaan/
-      permintaan-form.tsx    # client component: formulir permintaan
-      item-picker.tsx        # client component: dialog tambah barang (kategori, cari, jumlah)
+    dashboard/               # pencarian, filter, ringkasan, daftar, skeleton
+    permintaan/              # formulir permintaan, item picker, status badge
+    admin/                   # navigasi, aksi permintaan, form/dialog barang, pegawai, kategori
   data/
-    inventory.ts             # 24 barang aktif + 2 arsip nonaktif (contoh)
-    employees.ts             # data contoh nama pegawai
+    inventory.ts             # data contoh barang (dipakai seed)
+    employees.ts             # data contoh pegawai (dipakai seed)
   lib/
+    prisma.ts                # singleton Prisma Client
+    errors.ts                # DomainError untuk kesalahan yang aman ditampilkan
+    cache-tags.ts            # konstanta cache tag revalidasi
     inventory.ts             # tipe, aturan status, filter, URL
-    inventory-repository.ts  # satu-satunya pintu akses data barang
-    employee-repository.ts   # satu-satunya pintu akses data pegawai
-    permintaan.ts            # tipe, nomor permintaan, tanggal, snapshot browser
+    inventory-repository.ts  # akses barang + penyesuaian stok
+    category-repository.ts   # akses kategori
+    employee-repository.ts   # akses pegawai
+    permintaan-repository.ts # buat, proses, lacak, dan laporan permintaan
+    permintaan.ts            # status, nomor permintaan, tanggal, snapshot browser
     format.ts                # format angka dan tanggal Indonesia
     admin-auth.ts            # verifikasi kredensial + sesi admin
     scrypt-hash.mjs          # hashing scrypt (dipakai aplikasi dan script)
@@ -129,47 +193,10 @@ scripts/
   hash-admin-account.mjs     # generator hash kredensial admin
 ```
 
-### Aturan data
-
-- Data contoh terdiri dari 24 barang aktif dan 2 baris nonaktif. Repository hanya mengembalikan barang aktif, sehingga daftar selalu berisi 24 barang.
-- Baris nonaktif berguna untuk memastikan filter `isActive` di repository tetap bekerja saat data diganti.
-- Status, jumlah hasil, dan tanggal pembaruan dihitung dari data — tidak ada angka yang di-hardcode di komponen.
-
-## Mengganti data contoh ke Prisma + PostgreSQL
-
-UI tidak pernah mengimpor `src/data/inventory.ts` secara langsung. Semua akses lewat `getInventoryItems()` di `src/lib/inventory-repository.ts`.
-
-Bentuk `InventoryItem` di `src/lib/inventory.ts` sudah disiapkan agar sejajar dengan model Prisma:
-
-```prisma
-model Item {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  name        String
-  category    String
-  unit        String
-  stock       Int      @default(0)
-  minStock    Int      @default(0)
-  description String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-```
-
-Langkah lanjutan saat menghubungkan database:
-
-1. Tambahkan Prisma dan PostgreSQL (misalnya Neon/Supabase melalui Vercel Marketplace).
-2. Buat `prisma/schema.prisma` dan migrasi awal.
-3. Ganti isi `getInventoryItems()` dengan query Prisma `item.findMany({ where: { isActive: true } })`.
-4. Simpan koneksi memakai koneksi ber-pooling untuk runtime serverless Vercel, dan gunakan koneksi langsung untuk migrasi.
-5. Jalankan migrasi di luar proses build (CI atau sekali jalan), lalu deploy ke Vercel.
-
-Pada tahap ini belum ada dependensi database. Environment variable hanya diperlukan untuk autentikasi admin. Halaman utama memakai Partial Prerender: kerangka halaman bersifat statis, sedangkan pencarian dan daftar barang dialirkan sesuai `searchParams`.
-
 ## Catatan keamanan
 
-- Halaman publik hanya-baca dan tidak memiliki API mutasi. Halaman admin dilindungi sesi login.
-- Jangan menampilkan harga, vendor, lokasi penyimpanan detail, atau data pemohon di halaman publik.
-- Jika data asli nanti dianggap sensitif, tambahkan autentikasi atau pembatasan akses sebelum mengganti data contoh.
-- Setiap Server Action atau Route Handler admin baru wajib memeriksa sesi sendiri di server; pengecekan di halaman saja tidak cukup untuk melindungi mutasi data.
+- Halaman publik hanya-baca dan tidak memiliki API mutasi. Pengiriman permintaan dari `/permintaan` divalidasi ulang di server.
+- Halaman publik tidak menampilkan data pemohon; `/lacak` hanya menampilkan nomor, tanggal, status, barang, dan catatan penolakan.
+- Setiap Server Action atau Route Handler admin memeriksa sesi sendiri di server (`requireAdminSession()` / `getAdminSession()`); pengecekan di halaman saja tidak cukup untuk melindungi mutasi data.
+- Route ekspor CSV (`/admin/laporan/export`) mengembalikan `401` bila tidak ada sesi admin.
+- Untuk produksi, pindahkan `DATABASE_URL` ke PostgreSQL (ubah `provider` di `prisma/schema.prisma`), jalankan `npm run db:generate`, buat migrasi baru bila perlu, lalu jalankan `npm run db:deploy` di luar proses build.

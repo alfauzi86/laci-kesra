@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSecretHash, verifySecret } from "./scrypt-hash.mjs";
@@ -220,6 +221,9 @@ export async function getAdminSession(): Promise<AdminSession | null> {
 }
 
 export async function requireAdminSession(): Promise<AdminSession> {
+  // Sesi diverifikasi dengan jam saat ini; pastikan berjalan pada request time.
+  await io();
+
   const session = await getAdminSession();
 
   if (!session) {

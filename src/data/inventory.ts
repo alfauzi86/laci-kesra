@@ -1,12 +1,13 @@
 import type { InventoryItem } from "@/lib/inventory";
 
+type SeedInventoryItem = Omit<InventoryItem, "categoryName">;
+
 /**
- * Data contoh untuk tahap dashboard publik.
- * Bentuk data dibuat sejajar dengan model Prisma yang akan datang.
+ * Data contoh untuk seed database (`prisma/seed.ts`).
  * Dua baris terakhir sengaja nonaktif untuk memastikan lapisan repository
  * hanya mengembalikan barang aktif.
  */
-export const placeholderInventory: InventoryItem[] = [
+export const placeholderInventory: SeedInventoryItem[] = [
   {
     id: "item-atk-001",
     code: "ATK-001",

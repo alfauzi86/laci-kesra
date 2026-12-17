@@ -13,11 +13,10 @@ import { useRef, useState, type FormEvent } from "react";
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { formatNumber } from "@/lib/format";
 import {
-  CATEGORIES,
   filterInventory,
-  getCategoryName,
   getStockStatus,
   type CategoryFilter,
+  type CategoryOption,
   type InventoryItem,
 } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
@@ -27,11 +26,17 @@ const fieldClassName =
 
 type ItemPickerProps = {
   items: InventoryItem[];
+  categories: readonly CategoryOption[];
   addedItemIds: ReadonlySet<string>;
   onAdd: (item: InventoryItem, quantity: number) => void;
 };
 
-export function ItemPicker({ items, addedItemIds, onAdd }: ItemPickerProps) {
+export function ItemPicker({
+  items,
+  categories,
+  addedItemIds,
+  onAdd,
+}: ItemPickerProps) {
   const [category, setCategory] = useState<CategoryFilter>("semua");
   const [query, setQuery] = useState("");
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
@@ -101,7 +106,7 @@ export function ItemPicker({ items, addedItemIds, onAdd }: ItemPickerProps) {
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs leading-5 text-muted">
             <span className="font-mono font-medium">{selectedItem.code}</span>
             <span aria-hidden="true">·</span>
-            <span>{getCategoryName(selectedItem.category)}</span>
+            <span>{selectedItem.categoryName}</span>
           </p>
 
           <div className="mt-3 flex items-center justify-between gap-3">
@@ -224,7 +229,7 @@ export function ItemPicker({ items, addedItemIds, onAdd }: ItemPickerProps) {
               )}
             >
               <option value="semua">Semua kategori</option>
-              {CATEGORIES.map((option) => (
+              {categories.map((option) => (
                 <option key={option.slug} value={option.slug}>
                   {option.name}
                 </option>
@@ -331,7 +336,7 @@ export function ItemPicker({ items, addedItemIds, onAdd }: ItemPickerProps) {
                           {item.code}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span>{getCategoryName(item.category)}</span>
+                        <span>{item.categoryName}</span>
                         {alreadyAdded && !isOutOfStock ? (
                           <>
                             <span aria-hidden="true">·</span>

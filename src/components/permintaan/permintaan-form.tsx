@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ChevronDown,
   Hash,
+  LoaderCircle,
   LockKeyhole,
   PackageOpen,
   Plus,
@@ -13,25 +14,26 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
+  useTransition,
   type FormEvent,
 } from "react";
+import { buatPermintaan } from "@/app/permintaan/actions";
 import { ItemPicker } from "@/components/permintaan/item-picker";
 import {
-  getNomorPermintaanServerSnapshot,
-  getNomorPermintaanSnapshot,
   getTodayServerSnapshot,
   getTodaySnapshot,
   subscribeToPermintaanValues,
   type Employee,
   type PermintaanItem,
 } from "@/lib/permintaan";
-import type { InventoryItem } from "@/lib/inventory";
+import type { CategoryOption, InventoryItem } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
 
 const fieldClassName =
@@ -44,21 +46,19 @@ type FormErrors = {
   tanggal?: string;
   nama?: string;
   items?: string;
+  form?: string;
 };
 
 export function PermintaanForm({
   employees,
   inventoryItems,
+  categories,
 }: {
   employees: Employee[];
   inventoryItems: InventoryItem[];
+  categories: readonly CategoryOption[];
 }) {
   const router = useRouter();
-  const nomor = useSyncExternalStore(
-    subscribeToPermintaanValues,
-    getNomorPermintaanSnapshot,
-    getNomorPermintaanServerSnapshot,
-  );
   const today = useSyncExternalStore(
     subscribeToPermintaanValues,
     getTodaySnapshot,
@@ -71,6 +71,8 @@ export function PermintaanForm({
   const [pickerKey, setPickerKey] = useState(0);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [nomor, setNomor] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const tanggalInputRef = useRef<HTMLInputElement>(null);
   const namaSelectRef = useRef<HTMLSelectElement>(null);
@@ -120,6 +122,7 @@ export function PermintaanForm({
 
     if (nextErrors.tanggal || nextErrors.nama || nextErrors.items) {
       setIsSubmitted(false);
+      setNomor(null);
 
       if (nextErrors.tanggal) {
         tanggalInputRef.current?.focus();
@@ -132,7 +135,41 @@ export function PermintaanForm({
       return;
     }
 
-    setIsSubmitted(true);
+    startTransition(async () => {
+      const result = await buatPermintaan({
+        tanggal: tanggalValue,
+        employeeId: nama,
+        items: items.map((item) => ({
+          itemId: item.itemId,
+          quantity: item.quantity,
+        })),
+      });
+
+      if (result.ok && result.nomor) {
+        setNomor(result.nomor);
+        setIsSubmitted(true);
+        setErrors({});
+        setTanggal(null);
+        setNama("");
+        setItems([]);
+        return;
+      }
+
+      setIsSubmitted(false);
+      setNomor(null);
+      const nextServerErrors = result.fieldErrors ?? {
+        form: result.error ?? "Permintaan gagal dikirim.",
+      };
+      setErrors(nextServerErrors);
+
+      if (nextServerErrors.tanggal) {
+        tanggalInputRef.current?.focus();
+      } else if (nextServerErrors.nama) {
+        namaSelectRef.current?.focus();
+      } else if (nextServerErrors.items) {
+        tambahBarangButtonRef.current?.focus();
+      }
+    });
   }
 
   function handleReset() {
@@ -141,6 +178,7 @@ export function PermintaanForm({
     setItems([]);
     setErrors({});
     setIsSubmitted(false);
+    setNomor(null);
   }
 
   function handleCancel() {
@@ -169,6 +207,7 @@ export function PermintaanForm({
     ]);
     clearFieldError("items");
     setIsSubmitted(false);
+    setNomor(null);
     closeDialog();
   }
 
@@ -197,7 +236,7 @@ export function PermintaanForm({
                 name="nomor"
                 type="text"
                 value={nomor ?? ""}
-                placeholder="Membuat nomor..."
+                placeholder="Dibuat otomatis saat dikirim"
                 readOnly
                 aria-readonly="true"
                 aria-describedby="nomor-permintaan-help"
@@ -215,8 +254,9 @@ export function PermintaanForm({
               id="nomor-permintaan-help"
               className="text-xs leading-5 text-muted"
             >
-              Nomor dibuat otomatis dan tidak dapat diubah. Gunakan nomor ini
-              untuk pelacakan permintaan.
+              {nomor
+                ? "Nomor dibuat otomatis oleh sistem dan tidak dapat diubah. Gunakan nomor ini untuk melacak status permintaan."
+                : "Nomor dibuat otomatis oleh sistem saat permintaan berhasil dikirim."}
             </p>
           </div>
 
@@ -243,7 +283,9 @@ export function PermintaanForm({
                     setTanggal(event.target.value);
                     clearFieldError("tanggal");
                     setIsSubmitted(false);
+                    setNomor(null);
                   }}
+                  disabled={isPending}
                   aria-invalid={errors.tanggal ? true : undefined}
                   aria-describedby={
                     errors.tanggal ? "tanggal-permintaan-error" : undefined
@@ -288,7 +330,9 @@ export function PermintaanForm({
                     setNama(event.target.value);
                     clearFieldError("nama");
                     setIsSubmitted(false);
+                    setNomor(null);
                   }}
+                  disabled={isPending}
                   aria-invalid={errors.nama ? true : undefined}
                   aria-describedby={
                     errors.nama ? "nama-pegawai-error" : undefined
@@ -340,6 +384,7 @@ export function PermintaanForm({
               ref={tambahBarangButtonRef}
               type="button"
               onClick={openDialog}
+              disabled={isPending}
               className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-primary-strong active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:active:scale-100"
             >
               <Plus className="size-4" aria-hidden="true" />
@@ -390,7 +435,7 @@ export function PermintaanForm({
           ) : null}
         </section>
 
-        {isSubmitted ? (
+        {isSubmitted && nomor ? (
           <div
             role="status"
             className="rounded-xl border border-ok/25 bg-ok/5 px-3.5 py-3 text-sm leading-5"
@@ -399,11 +444,26 @@ export function PermintaanForm({
               Permintaan berhasil dikirim.
             </p>
             <p className="mt-0.5 text-muted">
-              {nomor ? `Nomor ${nomor}. ` : ""}
-              Data belum disimpan karena penyimpanan permintaan belum
-              tersedia.
+              Nomor permintaan{" "}
+              <span className="font-mono font-semibold text-ink">{nomor}</span>
+              . Simpan nomor ini untuk melacak status permintaan.
             </p>
+            <Link
+              href={`/lacak?nomor=${encodeURIComponent(nomor)}`}
+              className="mt-1.5 inline-flex min-h-9 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              Lacak status permintaan
+            </Link>
           </div>
+        ) : null}
+
+        {errors.form ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-danger/25 bg-danger/5 px-3.5 py-3 text-sm font-medium leading-5 text-danger"
+          >
+            {errors.form}
+          </p>
         ) : null}
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -411,7 +471,11 @@ export function PermintaanForm({
             <button
               type="button"
               onClick={handleReset}
-              className={secondaryButtonClassName}
+              disabled={isPending}
+              className={cn(
+                secondaryButtonClassName,
+                "disabled:cursor-wait disabled:opacity-60",
+              )}
             >
               <RotateCcw className="size-4" aria-hidden="true" />
               Reset
@@ -419,7 +483,11 @@ export function PermintaanForm({
             <button
               type="button"
               onClick={handleCancel}
-              className={secondaryButtonClassName}
+              disabled={isPending}
+              className={cn(
+                secondaryButtonClassName,
+                "disabled:cursor-wait disabled:opacity-60",
+              )}
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
               Batal
@@ -427,10 +495,18 @@ export function PermintaanForm({
           </div>
           <button
             type="submit"
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-primary-strong active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:active:scale-100"
+            disabled={isPending}
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-primary-strong active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-75 motion-reduce:transition-none motion-reduce:active:scale-100"
           >
-            <Send className="size-4" aria-hidden="true" />
-            Kirim Permintaan
+            {isPending ? (
+              <LoaderCircle
+                className="size-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            ) : (
+              <Send className="size-4" aria-hidden="true" />
+            )}
+            {isPending ? "Mengirim..." : "Kirim Permintaan"}
           </button>
         </div>
       </form>
@@ -466,6 +542,7 @@ export function PermintaanForm({
         <ItemPicker
           key={pickerKey}
           items={inventoryItems}
+          categories={categories}
           addedItemIds={addedItemIds}
           onAdd={handleAddItem}
         />

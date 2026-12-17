@@ -4,14 +4,20 @@ import { ChevronDown, ListFilter } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition, type ChangeEvent } from "react";
 import {
-  CATEGORIES,
   buildDashboardHref,
   type CategoryFilter,
+  type CategoryOption,
   type DashboardFilters,
 } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
 
-export function CategorySelect({ filters }: { filters: DashboardFilters }) {
+export function CategorySelect({
+  filters,
+  categories,
+}: {
+  filters: DashboardFilters;
+  categories: readonly CategoryOption[];
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -49,7 +55,7 @@ export function CategorySelect({ filters }: { filters: DashboardFilters }) {
         )}
       >
         <option value="semua">Semua kategori</option>
-        {CATEGORIES.map((category) => (
+        {categories.map((category) => (
           <option key={category.slug} value={category.slug}>
             {category.name}
           </option>

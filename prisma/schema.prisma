@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  sortOrder Int      @default(0)
+  items     Item[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Employee {
+  id         String       @id @default(cuid())
+  name       String
+  isActive   Boolean      @default(true)
+  permintaan Permintaan[]
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([isActive])
+}
+
+model Item {
+  id              String           @id @default(cuid())
+  code            String           @unique
+  name            String
+  categoryId      String
+  category        Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  unit            String
+  stock           Int              @default(0)
+  minStock        Int              @default(0)
+  description     String?
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  permintaanItems PermintaanItem[]
+  stockMovements  StockMovement[]
+
+  @@index([categoryId])
+  @@index([isActive])
+}
+
+model Permintaan {
+  id             String           @id @default(cuid())
+  nomor          String           @unique
+  tanggal        DateTime
+  employeeId     String
+  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  status         String           @default("MENUNGGU")
+  catatan        String?
+  processedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  items          PermintaanItem[]
+  stockMovements StockMovement[]
+
+  @@index([status])
+  @@index([tanggal])
+  @@index([employeeId])
+}
+
+model PermintaanItem {
+  id           String     @id @default(cuid())
+  permintaanId String
+  permintaan   Permintaan @relation(fields: [permintaanId], references: [id], onDelete: Cascade)
+  itemId       String
+  item         Item       @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  namaBarang   String
+  kodeBarang   String
+  satuan       String
+  jumlah       Int
+
+  @@index([permintaanId])
+  @@index([itemId])
+}
+
+model StockMovement {
+  id           String      @id @default(cuid())
+  itemId       String
+  item         Item        @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  tipe         String
+  jumlah       Int
+  catatan      String?
+  permintaanId String?
+  permintaan   Permintaan? @relation(fields: [permintaanId], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+
+  @@index([itemId])
+  @@index([permintaanId])
+}
+
+model RequestCounter {
+  period     String @id
+  lastNumber Int
+}

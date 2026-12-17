@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PermintaanForm } from "@/components/permintaan/permintaan-form";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { getCategories } from "@/lib/category-repository";
 import { getEmployees } from "@/lib/employee-repository";
 import { getInventoryItems } from "@/lib/inventory-repository";
 
@@ -12,9 +13,10 @@ export const metadata: Metadata = {
 };
 
 export default async function PermintaanPage() {
-  const [employees, inventoryItems] = await Promise.all([
+  const [employees, inventoryItems, categories] = await Promise.all([
     getEmployees(),
     getInventoryItems(),
+    getCategories(),
   ]);
 
   return (
@@ -34,6 +36,7 @@ export default async function PermintaanPage() {
           <PermintaanForm
             employees={employees}
             inventoryItems={inventoryItems}
+            categories={categories}
           />
         </div>
       </main>

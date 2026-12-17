@@ -14,13 +14,31 @@ export type PermintaanItem = {
 
 export const NOMOR_PERMINTAAN_PREFIX = "PRM";
 
-const NOMOR_PERMINTAAN_STORAGE_KEY = "laci-kesra:nomor-permintaan";
-const JAKARTA_TIME_ZONE = "Asia/Jakarta";
+export const PERMINTAAN_STATUSES = [
+  "MENUNGGU",
+  "DISETUJUI",
+  "DITOLAK",
+  "SELESAI",
+] as const;
 
-type NomorPermintaanState = {
-  period: string;
-  sequence: number;
+export type PermintaanStatus = (typeof PERMINTAAN_STATUSES)[number];
+
+export const PERMINTAAN_STATUS_LABEL: Record<PermintaanStatus, string> = {
+  MENUNGGU: "Menunggu",
+  DISETUJUI: "Disetujui",
+  DITOLAK: "Ditolak",
+  SELESAI: "Selesai",
 };
+
+export function isPermintaanStatus(
+  value: string | undefined,
+): value is PermintaanStatus {
+  return PERMINTAAN_STATUSES.some((status) => status === value);
+}
+
+const JAKARTA_TIME_ZONE = "Asia/Jakarta";
+const TANGGAL_INPUT_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const NOMOR_PATTERN = /^PRM-(\d{4})-(\d{2})-\d{4}$/;
 
 function getJakartaDateParts(date: Date): {
   year: string;
@@ -66,111 +84,65 @@ export function formatNomorPermintaan(
   return `${NOMOR_PERMINTAAN_PREFIX}-${period}-${String(sequence).padStart(4, "0")}`;
 }
 
-function isNomorPermintaanState(value: unknown): value is NomorPermintaanState {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
+/** Parse `YYYY-MM-DD` menjadi Date pada tengah malam UTC. Mengembalikan null jika tidak valid. */
+export function parseTanggalInput(value: string): Date | null {
+  const match = TANGGAL_INPUT_PATTERN.exec(value.trim());
 
-  const state = value as Record<string, unknown>;
-
-  return (
-    typeof state.period === "string" &&
-    /^\d{4}-\d{2}$/.test(state.period) &&
-    typeof state.sequence === "number" &&
-    Number.isInteger(state.sequence) &&
-    state.sequence > 0
-  );
-}
-
-function readNomorPermintaanState(): NomorPermintaanState | null {
-  if (typeof window === "undefined") {
+  if (!match) {
     return null;
   }
 
-  try {
-    const raw = window.localStorage.getItem(NOMOR_PERMINTAAN_STORAGE_KEY);
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
 
-    if (!raw) {
-      return null;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    return isNomorPermintaanState(parsed) ? parsed : null;
-  } catch {
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
     return null;
   }
+
+  return date;
 }
 
-function writeNomorPermintaanState(state: NomorPermintaanState): void {
-  if (typeof window === "undefined") {
-    return;
-  }
+/** Format Date (tersimpan pada tengah malam UTC) menjadi `YYYY-MM-DD`. */
+export function formatTanggalInput(date: Date): string {
+  const year = String(date.getUTCFullYear()).padStart(4, "0");
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
 
-  try {
-    window.localStorage.setItem(
-      NOMOR_PERMINTAAN_STORAGE_KEY,
-      JSON.stringify(state),
-    );
-  } catch {
-    // Penyimpanan browser bisa tidak tersedia (mode privat, kuota penuh).
-    // Formulir tetap berjalan dengan nomor yang dibuat saat halaman dibuka.
-  }
+  return `${year}-${month}-${day}`;
 }
 
-/**
- * Nomor untuk permintaan yang sedang diisi.
- * Nomor yang sama dipakai lagi saat halaman dimuat ulang pada bulan berjalan.
- */
-export function getOrCreateNomorPermintaan(date = new Date()): string {
-  const period = getCurrentPeriod(date);
-  const state = readNomorPermintaanState();
-
-  if (state && state.period === period) {
-    return formatNomorPermintaan(period, state.sequence);
-  }
-
-  const nextState: NomorPermintaanState = { period, sequence: 1 };
-  writeNomorPermintaanState(nextState);
-
-  return formatNomorPermintaan(period, nextState.sequence);
+export function normalizeNomorPermintaan(value: string): string {
+  return value.trim().toUpperCase().slice(0, 40);
 }
 
-/**
- * Nomor urut berikutnya untuk bulan berjalan.
- * Disiapkan untuk dipakai saat tombol kirim permintaan sudah tersedia.
- */
-export function issueNextNomorPermintaan(date = new Date()): string {
-  const period = getCurrentPeriod(date);
-  const state = readNomorPermintaanState();
-  const sequence =
-    state && state.period === period ? state.sequence + 1 : 1;
-  const nextState: NomorPermintaanState = { period, sequence };
-  writeNomorPermintaanState(nextState);
+export function isValidNomorPermintaanFormat(value: string): boolean {
+  return NOMOR_PATTERN.test(value);
+}
 
-  return formatNomorPermintaan(period, sequence);
+export function normalizeTanggalParam(value: string | undefined): string {
+  if (!value) {
+    return "";
+  }
+
+  const parsed = parseTanggalInput(value);
+  return parsed ? formatTanggalInput(parsed) : "";
 }
 
 /*
- * Nilai nomor dan tanggal bergantung pada browser (localStorage dan waktu
- * sekarang), sehingga tidak boleh dibaca saat render di server. Snapshot
- * berikut dipakai bersama `useSyncExternalStore`: server memakai nilai null,
- * lalu browser mengisi nilai sebenarnya setelah hidrasi.
+ * Tanggal hari ini bergantung pada waktu sekarang, sehingga tidak boleh dibaca
+ * saat render di server. Snapshot berikut dipakai bersama `useSyncExternalStore`:
+ * server memakai nilai null, lalu browser mengisi nilai sebenarnya setelah hidrasi.
  */
-let nomorSnapshot: string | null = null;
 let todaySnapshot: string | null = null;
 
 export function subscribeToPermintaanValues(): () => void {
   return () => {};
-}
-
-export function getNomorPermintaanSnapshot(): string | null {
-  nomorSnapshot ??= getOrCreateNomorPermintaan();
-
-  return nomorSnapshot;
-}
-
-export function getNomorPermintaanServerSnapshot(): string | null {
-  return null;
 }
 
 export function getTodaySnapshot(): string | null {

@@ -6,6 +6,7 @@ import {
   getLatestUpdatedAt,
   hasActiveFilters,
   parseDashboardFilters,
+  type CategoryOption,
   type InventoryItem,
   type SearchParamsPromise,
 } from "@/lib/inventory";
@@ -16,18 +17,20 @@ import { InventoryList } from "./inventory-list";
 export async function DashboardContent({
   searchParams,
   items,
+  categories,
 }: {
   searchParams: SearchParamsPromise;
   items: InventoryItem[];
+  categories: readonly CategoryOption[];
 }) {
-  const filters = parseDashboardFilters(await searchParams);
+  const filters = parseDashboardFilters(await searchParams, categories);
   const visibleItems = filterInventory(items, filters);
   const filtersActive = hasActiveFilters(filters);
   const latestUpdatedAt = getLatestUpdatedAt(items);
 
   return (
     <>
-      <FilterBar filters={filters} />
+      <FilterBar filters={filters} categories={categories} />
 
       <section aria-label="Daftar ketersediaan barang" className="mt-4">
         <div className="flex min-h-11 items-center justify-between gap-3 px-1">
