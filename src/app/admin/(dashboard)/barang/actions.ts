@@ -37,16 +37,21 @@ export type BarangInputPayload = {
   initialStock: number;
 };
 
-function validateItemPayload(input: BarangInputPayload): string | null {
+function validateItemPayload(
+  input: BarangInputPayload,
+  options: { requireCode: boolean },
+): string | null {
   if (!input || typeof input !== "object") {
     return "Data barang tidak valid.";
   }
 
-  if (!input.code?.trim()) {
+  const code = input.code?.trim() ?? "";
+
+  if (options.requireCode && !code) {
     return "Kode barang wajib diisi.";
   }
 
-  if (input.code.trim().length > 30) {
+  if (code.length > 30) {
     return "Kode barang maksimal 30 karakter.";
   }
 
@@ -90,7 +95,7 @@ export async function tambahBarangAction(
 ): Promise<BarangActionState> {
   await requireAdminSession();
 
-  const validationError = validateItemPayload(input);
+  const validationError = validateItemPayload(input, { requireCode: false });
 
   if (validationError) {
     return { ok: false, error: validationError };
@@ -98,7 +103,7 @@ export async function tambahBarangAction(
 
   try {
     await createInventoryItem({
-      code: input.code,
+      code: (input.code ?? "").trim(),
       name: input.name.trim(),
       categoryId: input.categoryId,
       unit: input.unit.trim(),
@@ -123,7 +128,7 @@ export async function ubahBarangAction(
 ): Promise<BarangActionState> {
   await requireAdminSession();
 
-  const validationError = validateItemPayload(input);
+  const validationError = validateItemPayload(input, { requireCode: true });
 
   if (validationError) {
     return { ok: false, error: validationError };

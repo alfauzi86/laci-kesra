@@ -18,6 +18,7 @@ import {
   STOCK_STATUS_LABEL,
 } from "@/lib/inventory";
 import { getAdminInventoryItems } from "@/lib/inventory-repository";
+import { buildNextItemCodeMap } from "@/lib/item-code";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -74,6 +75,7 @@ export default async function AdminBarangPage({
     getAdminInventoryItems(),
   ]);
   const filters = parseDashboardFilters(params, categories);
+  const nextItemCodes = buildNextItemCodeMap(categories, items);
   const filtered = filterInventory(items, filters);
   const pageParam = Number(firstValue(params.halaman));
   const pageSize = 10;
@@ -99,7 +101,7 @@ export default async function AdminBarangPage({
             Kelola data barang, kategori, dan pergerakan stok.
           </p>
         </div>
-        <AddItemButton categories={categories} />
+        <AddItemButton categories={categories} nextItemCodes={nextItemCodes} />
       </div>
 
       <form

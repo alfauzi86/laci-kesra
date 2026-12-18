@@ -1,7 +1,9 @@
+import { Prisma } from "@prisma/client";
 import { cacheTag } from "next/cache";
 import { DomainError } from "@/lib/errors";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import type { InventoryItem } from "@/lib/inventory";
+import { getNextItemCode, normalizeItemCode } from "@/lib/item-code";
 import { prisma } from "@/lib/prisma";
 
 const itemWithCategory = {
@@ -125,54 +127,87 @@ export type InventoryItemInput = {
   initialStock: number;
 };
 
-function normalizeCode(code: string): string {
-  return code.trim().toUpperCase();
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  );
 }
 
 export async function createInventoryItem(input: InventoryItemInput) {
-  const code = normalizeCode(input.code);
+  const submittedCode = normalizeItemCode(input.code);
+  const maxAttempts = submittedCode ? 1 : 3;
 
-  return prisma.$transaction(async (tx) => {
-    const [existingCode, category] = await Promise.all([
-      tx.item.findUnique({ where: { code }, select: { id: true } }),
-      tx.category.findUnique({
-        where: { id: input.categoryId },
-        select: { id: true },
-      }),
-    ]);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const category = await tx.category.findUnique({
+          where: { id: input.categoryId },
+          select: { id: true, codePrefix: true },
+        });
 
-    if (existingCode) {
-      throw new DomainError(`Kode barang "${code}" sudah digunakan.`);
+        if (!category) {
+          throw new DomainError("Kategori barang tidak ditemukan.");
+        }
+
+        let code = submittedCode;
+
+        if (code) {
+          const existingCode = await tx.item.findUnique({
+            where: { code },
+            select: { id: true },
+          });
+
+          if (existingCode) {
+            throw new DomainError(`Kode barang "${code}" sudah digunakan.`);
+          }
+        } else {
+          const existingItems = await tx.item.findMany({
+            select: { code: true },
+          });
+
+          code = getNextItemCode(
+            category.codePrefix,
+            existingItems.map((item) => item.code),
+          );
+        }
+
+        return tx.item.create({
+          data: {
+            code,
+            name: input.name,
+            categoryId: input.categoryId,
+            unit: input.unit,
+            stock: input.initialStock,
+            minStock: input.minStock,
+            description: input.description || null,
+            isActive: input.isActive,
+            stockMovements:
+              input.initialStock > 0
+                ? {
+                    create: {
+                      tipe: "MASUK",
+                      jumlah: input.initialStock,
+                      catatan: "Stok awal saat barang ditambahkan",
+                    },
+                  }
+                : undefined,
+          },
+          select: { id: true },
+        });
+      });
+    } catch (error) {
+      if (
+        !submittedCode &&
+        isUniqueConstraintError(error) &&
+        attempt < maxAttempts
+      ) {
+        continue;
+      }
+
+      throw error;
     }
-
-    if (!category) {
-      throw new DomainError("Kategori barang tidak ditemukan.");
-    }
-
-    return tx.item.create({
-      data: {
-        code,
-        name: input.name,
-        categoryId: input.categoryId,
-        unit: input.unit,
-        stock: input.initialStock,
-        minStock: input.minStock,
-        description: input.description || null,
-        isActive: input.isActive,
-        stockMovements:
-          input.initialStock > 0
-            ? {
-                create: {
-                  tipe: "MASUK",
-                  jumlah: input.initialStock,
-                  catatan: "Stok awal saat barang ditambahkan",
-                },
-              }
-            : undefined,
-      },
-      select: { id: true },
-    });
-  });
+  }
 }
 
 export type UpdateInventoryItemInput = Omit<
@@ -184,7 +219,7 @@ export async function updateInventoryItem(
   id: string,
   input: UpdateInventoryItemInput,
 ) {
-  const code = normalizeCode(input.code);
+  const code = normalizeItemCode(input.code);
 
   return prisma.$transaction(async (tx) => {
     const existing = await tx.item.findUnique({

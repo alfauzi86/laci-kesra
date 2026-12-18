@@ -2,12 +2,12 @@ import { placeholderInventory } from "../src/data/inventory";
 import { placeholderEmployees } from "../src/data/employees";
 
 const SEED_CATEGORIES = [
-  { slug: "atk", name: "ATK" },
-  { slug: "kertas-arsip", name: "Kertas & Arsip" },
-  { slug: "tinta-printer", name: "Tinta & Printer" },
-  { slug: "konsumsi-rapat", name: "Konsumsi Rapat" },
-  { slug: "kebersihan", name: "Kebersihan" },
-  { slug: "peralatan-kantor", name: "Peralatan Kantor" },
+  { slug: "atk", name: "ATK", codePrefix: "ATK" },
+  { slug: "kertas-arsip", name: "Kertas & Arsip", codePrefix: "ARS" },
+  { slug: "tinta-printer", name: "Tinta & Printer", codePrefix: "TNT" },
+  { slug: "konsumsi-rapat", name: "Konsumsi Rapat", codePrefix: "KNS" },
+  { slug: "kebersihan", name: "Kebersihan", codePrefix: "KBR" },
+  { slug: "peralatan-kantor", name: "Peralatan Kantor", codePrefix: "PRK" },
 ] as const;
 
 /**
@@ -37,6 +37,7 @@ async function main() {
         data: {
           slug: category.slug,
           name: category.name,
+          codePrefix: category.codePrefix,
           sortOrder: index + 1,
         },
       });

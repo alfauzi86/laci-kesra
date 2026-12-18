@@ -15,12 +15,18 @@ import {
   ubahKategoriAction,
 } from "@/app/admin/(dashboard)/kategori/actions";
 import type { AdminCategoryRecord } from "@/lib/category-repository";
+import { suggestCodePrefix } from "@/lib/item-code";
 import { cn } from "@/lib/utils";
 
 const fieldClassName =
   "h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-base text-ink outline-none transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-wait disabled:bg-canvas sm:text-sm";
 
-type FormState = { name: string; slug: string; sortOrder: string };
+type FormState = {
+  name: string;
+  slug: string;
+  codePrefix: string;
+  sortOrder: string;
+};
 type DialogState =
   | { mode: "tambah" }
   | { mode: "ubah"; category: AdminCategoryRecord }
@@ -30,6 +36,7 @@ function getFormState(category?: AdminCategoryRecord): FormState {
   return {
     name: category?.name ?? "",
     slug: category?.slug ?? "",
+    codePrefix: category?.codePrefix ?? "",
     sortOrder: category ? String(category.sortOrder) : "0",
   };
 }
@@ -78,6 +85,26 @@ export function CategoryManager({
     }
   }
 
+  function updateName(value: string) {
+    setForm((current) => {
+      const previousSuggestion = suggestCodePrefix(current.name);
+      const followsSuggestion =
+        current.codePrefix === "" || current.codePrefix === previousSuggestion;
+
+      return {
+        ...current,
+        name: value,
+        codePrefix: followsSuggestion
+          ? suggestCodePrefix(value)
+          : current.codePrefix,
+      };
+    });
+
+    if (error) {
+      setError(null);
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -86,20 +113,32 @@ export function CategoryManager({
     }
 
     const sortOrder = Number(form.sortOrder);
+    const codePrefix = form.codePrefix.trim().toUpperCase();
 
     if (!Number.isInteger(sortOrder) || sortOrder < 0) {
       setError("Urutan harus bilangan bulat minimal 0.");
       return;
     }
 
+    if (!/^[A-Z0-9]{2,5}$/.test(codePrefix)) {
+      setError("Prefix kode barang harus 2–5 karakter huruf kapital atau angka.");
+      return;
+    }
+
     startTransition(async () => {
       const result =
         dialog.mode === "tambah"
-          ? await tambahKategoriAction(form.name, form.slug, sortOrder)
+          ? await tambahKategoriAction(
+              form.name,
+              form.slug,
+              codePrefix,
+              sortOrder,
+            )
           : await ubahKategoriAction(
               dialog.category.id,
               form.name,
               form.slug,
+              codePrefix,
               sortOrder,
             );
 
@@ -181,6 +220,11 @@ export function CategoryManager({
                       {category.name}
                     </p>
                     <p className="mt-0.5 text-xs text-muted">
+                      Prefix{" "}
+                      <span className="font-mono font-medium">
+                        {category.codePrefix}
+                      </span>{" "}
+                      · slug{" "}
                       <span className="font-mono font-medium">
                         {category.slug}
                       </span>{" "}
@@ -328,7 +372,7 @@ export function CategoryManager({
                 <input
                   id="kategori-nama"
                   value={form.name}
-                  onChange={(event) => updateField("name", event.target.value)}
+                  onChange={(event) => updateName(event.target.value)}
                   required
                   maxLength={60}
                   disabled={isPending}
@@ -359,6 +403,36 @@ export function CategoryManager({
                 <p className="text-xs leading-5 text-muted">
                   Dipakai pada URL filter. Huruf kecil, angka, dan tanda
                   hubung.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="kategori-prefix"
+                  className="block text-sm font-semibold text-ink"
+                >
+                  Prefix kode barang
+                </label>
+                <input
+                  id="kategori-prefix"
+                  value={form.codePrefix}
+                  onChange={(event) =>
+                    updateField(
+                      "codePrefix",
+                      event.target.value.toUpperCase(),
+                    )
+                  }
+                  required
+                  maxLength={5}
+                  disabled={isPending}
+                  autoComplete="off"
+                  placeholder="ATK"
+                  className={cn(fieldClassName, "font-mono uppercase")}
+                />
+                <p className="text-xs leading-5 text-muted">
+                  Awal kode barang, mis. <span className="font-mono">ATK</span>{" "}
+                  menjadi <span className="font-mono">ATK-007</span>. 2–5
+                  huruf kapital atau angka dan harus unik.
                 </p>
               </div>
 

@@ -34,11 +34,14 @@ type ItemFormState = {
 function getInitialState(
   item: AdminInventoryItem | undefined,
   categories: readonly CategoryRecord[],
+  nextItemCodes: Readonly<Record<string, string>>,
 ): ItemFormState {
+  const categoryId = item?.categoryId ?? categories[0]?.id ?? "";
+
   return {
-    code: item?.code ?? "",
+    code: item?.code ?? nextItemCodes[categoryId] ?? "",
     name: item?.name ?? "",
-    categoryId: item?.categoryId ?? categories[0]?.id ?? "",
+    categoryId,
     unit: item?.unit ?? "",
     minStock: item ? String(item.minStock) : "0",
     description: item?.description ?? "",
@@ -49,16 +52,19 @@ function getInitialState(
 
 function ItemFormTrigger({
   categories,
+  nextItemCodes = {},
   item,
 }: {
   categories: readonly CategoryRecord[];
+  nextItemCodes?: Readonly<Record<string, string>>;
   item?: AdminInventoryItem;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [form, setForm] = useState<ItemFormState>(() =>
-    getInitialState(item, categories),
+    getInitialState(item, categories, nextItemCodes),
   );
+  const [isCodeAuto, setIsCodeAuto] = useState(!item);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const isEdit = Boolean(item);
@@ -70,7 +76,8 @@ function ItemFormTrigger({
   }, []);
 
   function openDialog() {
-    setForm(getInitialState(item, categories));
+    setForm(getInitialState(item, categories, nextItemCodes));
+    setIsCodeAuto(!item);
     setError(null);
     dialogRef.current?.showModal();
   }
@@ -88,6 +95,26 @@ function ItemFormTrigger({
     if (error) {
       setError(null);
     }
+  }
+
+  function updateCategory(categoryId: string) {
+    setForm((current) => ({
+      ...current,
+      categoryId,
+      code:
+        !item && isCodeAuto
+          ? (nextItemCodes[categoryId] ?? current.code)
+          : current.code,
+    }));
+
+    if (error) {
+      setError(null);
+    }
+  }
+
+  function useAutomaticCode() {
+    setIsCodeAuto(true);
+    updateField("code", nextItemCodes[form.categoryId] ?? "");
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -190,14 +217,41 @@ function ItemFormTrigger({
                 <input
                   id="barang-kode"
                   value={form.code}
-                  onChange={(event) => updateField("code", event.target.value)}
-                  required
+                  onChange={(event) => {
+                    setIsCodeAuto(false);
+                    updateField("code", event.target.value.toUpperCase());
+                  }}
+                  required={isEdit}
                   maxLength={30}
                   disabled={isPending}
                   autoComplete="off"
                   placeholder="ATK-007"
                   className={cn(fieldClassName, "font-mono uppercase")}
                 />
+                {isEdit ? (
+                  <p className="text-xs leading-5 text-muted">
+                    Kode barang dapat diubah bila perlu.
+                  </p>
+                ) : (
+                  <p className="text-xs leading-5 text-muted">
+                    Terisi otomatis dari kategori. Kode tetap bisa disesuaikan
+                    {!isCodeAuto ? (
+                      <>
+                        {" "}
+                        atau{" "}
+                        <button
+                          type="button"
+                          onClick={useAutomaticCode}
+                          disabled={isPending}
+                          className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60"
+                        >
+                          pakai kode otomatis
+                        </button>
+                      </>
+                    ) : null}
+                    .
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -251,9 +305,7 @@ function ItemFormTrigger({
                 <select
                   id="barang-kategori"
                   value={form.categoryId}
-                  onChange={(event) =>
-                    updateField("categoryId", event.target.value)
-                  }
+                  onChange={(event) => updateCategory(event.target.value)}
                   required
                   disabled={isPending}
                   className={cn(fieldClassName, "cursor-pointer")}
@@ -402,10 +454,14 @@ function ItemFormTrigger({
 
 export function AddItemButton({
   categories,
+  nextItemCodes,
 }: {
   categories: readonly CategoryRecord[];
+  nextItemCodes: Readonly<Record<string, string>>;
 }) {
-  return <ItemFormTrigger categories={categories} />;
+  return (
+    <ItemFormTrigger categories={categories} nextItemCodes={nextItemCodes} />
+  );
 }
 
 export function EditItemButton({

@@ -33,12 +33,13 @@ function refreshCategoryTags() {
 export async function tambahKategoriAction(
   name: string,
   slug: string,
+  codePrefix: string,
   sortOrder: number,
 ): Promise<CategoryActionState> {
   await requireAdminSession();
 
   try {
-    await createCategory(name, slug, sortOrder);
+    await createCategory(name, slug, codePrefix, sortOrder);
     refreshCategoryTags();
     return { ok: true };
   } catch (error) {
@@ -53,12 +54,13 @@ export async function ubahKategoriAction(
   id: string,
   name: string,
   slug: string,
+  codePrefix: string,
   sortOrder: number,
 ): Promise<CategoryActionState> {
   await requireAdminSession();
 
   try {
-    await updateCategory(id, name, slug, sortOrder);
+    await updateCategory(id, name, slug, codePrefix, sortOrder);
     refreshCategoryTags();
     return { ok: true };
   } catch (error) {
