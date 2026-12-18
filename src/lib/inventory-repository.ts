@@ -416,6 +416,90 @@ export async function updateInventoryItem(
   }
 }
 
+export type DeleteInventoryItemResult =
+  | { status: "deleted" }
+  | {
+      status: "hasHistory";
+      stockMovements: number;
+      permintaanItems: number;
+    };
+
+function isForeignKeyConstraintError(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2003"
+  );
+}
+
+/**
+ * Hapus permanen hanya untuk barang yang belum punya riwayat. Barang dengan
+ * riwayat stok/permintaan harus dinonaktifkan agar data historis tetap utuh.
+ */
+export async function deleteInventoryItem(
+  id: string,
+): Promise<DeleteInventoryItemResult> {
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.item.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        _count: {
+          select: { stockMovements: true, permintaanItems: true },
+        },
+      },
+    });
+
+    if (!item) {
+      throw new DomainError("Barang tidak ditemukan.");
+    }
+
+    if (
+      item._count.stockMovements > 0 ||
+      item._count.permintaanItems > 0
+    ) {
+      return {
+        status: "hasHistory",
+        stockMovements: item._count.stockMovements,
+        permintaanItems: item._count.permintaanItems,
+      };
+    }
+
+    try {
+      await tx.item.delete({ where: { id } });
+      return { status: "deleted" };
+    } catch (error) {
+      if (isForeignKeyConstraintError(error)) {
+        return {
+          status: "hasHistory",
+          stockMovements: item._count.stockMovements,
+          permintaanItems: item._count.permintaanItems,
+        };
+      }
+
+      throw error;
+    }
+  });
+}
+
+export async function setInventoryItemActive(
+  id: string,
+  isActive: boolean,
+): Promise<void> {
+  const item = await prisma.item.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+
+  if (!item) {
+    throw new DomainError("Barang tidak ditemukan.");
+  }
+
+  await prisma.item.update({
+    where: { id },
+    data: { isActive },
+  });
+}
+
 export type StockAdjustmentType = "MASUK" | "KELUAR" | "PENYESUAIAN";
 
 export async function adjustInventoryStock(

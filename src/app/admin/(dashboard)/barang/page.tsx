@@ -5,6 +5,7 @@ import {
   AddItemButton,
   EditItemButton,
 } from "@/components/admin/item-form-dialog";
+import { DeleteItemButton } from "@/components/admin/delete-item-dialog";
 import { StockAdjustButton } from "@/components/admin/stock-adjust-dialog";
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { requireAdminSession } from "@/lib/admin-auth";
@@ -285,6 +286,7 @@ export default async function AdminBarangPage({
                         categories={categories}
                         itemCandidates={itemCandidates}
                       />
+                      <DeleteItemButton item={item} />
                     </div>
                   </li>
                 );

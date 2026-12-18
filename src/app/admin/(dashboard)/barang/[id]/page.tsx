@@ -2,6 +2,7 @@ import { ArrowLeft, Boxes } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DeleteItemButton } from "@/components/admin/delete-item-dialog";
 import { EditItemButton } from "@/components/admin/item-form-dialog";
 import { StockAdjustButton } from "@/components/admin/stock-adjust-dialog";
 import { StockStatusBadge } from "@/components/stock-status-badge";
@@ -90,6 +91,7 @@ export default async function AdminBarangDetailPage({
             categories={categories}
             itemCandidates={itemCandidates}
           />
+          <DeleteItemButton item={item} redirectAfterDelete="/admin/barang" />
         </div>
       </div>
 

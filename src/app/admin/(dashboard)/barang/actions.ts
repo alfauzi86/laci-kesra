@@ -7,6 +7,8 @@ import { DomainError } from "@/lib/errors";
 import {
   adjustInventoryStock,
   createInventoryItem,
+  deleteInventoryItem,
+  setInventoryItemActive,
   updateInventoryItem,
   type ItemMutationResult,
   type StockAdjustmentType,
@@ -19,6 +21,14 @@ export type BarangActionState = {
   duplicate?: ItemNameCandidate;
   needsConfirmation?: boolean;
   similarItems?: ItemNameCandidate[];
+};
+
+export type BarangDeleteActionState = {
+  ok: boolean;
+  error?: string;
+  hasHistory?: boolean;
+  stockMovements?: number;
+  permintaanItems?: number;
 };
 
 function toActionError(error: unknown, fallback: string): BarangActionState {
@@ -193,6 +203,58 @@ export async function ubahBarangAction(
     return toActionError(
       error,
       "Data barang gagal diubah. Coba lagi beberapa saat lagi.",
+    );
+  }
+}
+
+export async function hapusBarangAction(
+  id: string,
+): Promise<BarangDeleteActionState> {
+  await requireAdminSession();
+
+  try {
+    const result = await deleteInventoryItem(id);
+
+    if (result.status === "hasHistory") {
+      return {
+        ok: false,
+        hasHistory: true,
+        stockMovements: result.stockMovements,
+        permintaanItems: result.permintaanItems,
+        error:
+          "Barang tidak dapat dihapus permanen karena sudah memiliki riwayat. Nonaktifkan barang ini agar tidak muncul lagi.",
+      };
+    }
+
+    updateTag(CACHE_TAGS.inventory);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof DomainError) {
+      return { ok: false, error: error.message };
+    }
+
+    console.error("[admin-barang] Hapus barang gagal.", error);
+
+    return {
+      ok: false,
+      error: "Barang gagal dihapus. Coba lagi beberapa saat lagi.",
+    };
+  }
+}
+
+export async function nonaktifkanBarangAction(
+  id: string,
+): Promise<BarangActionState> {
+  await requireAdminSession();
+
+  try {
+    await setInventoryItemActive(id, false);
+    updateTag(CACHE_TAGS.inventory);
+    return { ok: true };
+  } catch (error) {
+    return toActionError(
+      error,
+      "Barang gagal dinonaktifkan. Coba lagi beberapa saat lagi.",
     );
   }
 }
