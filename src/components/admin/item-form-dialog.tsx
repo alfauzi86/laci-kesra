@@ -1,6 +1,7 @@
 "use client";
 
 import { LoaderCircle, Pencil, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useLayoutEffect,
@@ -15,10 +16,35 @@ import {
 } from "@/app/admin/(dashboard)/barang/actions";
 import type { CategoryRecord } from "@/lib/category-repository";
 import type { AdminInventoryItem } from "@/lib/inventory-repository";
+import {
+  findItemNameConflicts,
+  normalizeItemName,
+  type ItemNameCandidate,
+} from "@/lib/item-name";
 import { cn } from "@/lib/utils";
 
 const fieldClassName =
   "h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-base text-ink outline-none transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-wait disabled:bg-canvas sm:text-sm";
+
+function mergeUniqueCandidates(
+  ...groups: readonly (readonly ItemNameCandidate[])[]
+): ItemNameCandidate[] {
+  const seen = new Set<string>();
+  const merged: ItemNameCandidate[] = [];
+
+  for (const group of groups) {
+    for (const candidate of group) {
+      if (seen.has(candidate.id)) {
+        continue;
+      }
+
+      seen.add(candidate.id);
+      merged.push(candidate);
+    }
+  }
+
+  return merged;
+}
 
 type ItemFormState = {
   code: string;
@@ -53,10 +79,12 @@ function getInitialState(
 function ItemFormTrigger({
   categories,
   nextItemCodes = {},
+  itemCandidates = [],
   item,
 }: {
   categories: readonly CategoryRecord[];
   nextItemCodes?: Readonly<Record<string, string>>;
+  itemCandidates?: readonly ItemNameCandidate[];
   item?: AdminInventoryItem;
 }) {
   const router = useRouter();
@@ -65,9 +93,33 @@ function ItemFormTrigger({
     getInitialState(item, categories, nextItemCodes),
   );
   const [isCodeAuto, setIsCodeAuto] = useState(!item);
+  const [confirmSimilar, setConfirmSimilar] = useState(false);
+  const [serverConflict, setServerConflict] = useState<{
+    duplicate?: ItemNameCandidate;
+    similar?: ItemNameCandidate[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const isEdit = Boolean(item);
+  const liveConflicts = findItemNameConflicts(itemCandidates, {
+    name: form.name,
+    categoryId: form.categoryId,
+    excludeId: item?.id,
+  });
+  const exactDuplicate =
+    liveConflicts.exact[0] ?? serverConflict?.duplicate ?? null;
+  const identityUnchanged = item
+    ? normalizeItemName(form.name) === normalizeItemName(item.name) &&
+      form.categoryId === item.categoryId
+    : false;
+  const similarCandidates =
+    exactDuplicate || identityUnchanged
+      ? []
+      : mergeUniqueCandidates(
+          liveConflicts.sameNameOtherCategory,
+          liveConflicts.similar,
+          serverConflict?.similar ?? [],
+        );
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -78,6 +130,8 @@ function ItemFormTrigger({
   function openDialog() {
     setForm(getInitialState(item, categories, nextItemCodes));
     setIsCodeAuto(!item);
+    setConfirmSimilar(false);
+    setServerConflict(null);
     setError(null);
     dialogRef.current?.showModal();
   }
@@ -86,11 +140,20 @@ function ItemFormTrigger({
     dialogRef.current?.close();
   }
 
+  function resetConflictFeedback() {
+    setConfirmSimilar(false);
+    setServerConflict(null);
+  }
+
   function updateField<Key extends keyof ItemFormState>(
     key: Key,
     value: ItemFormState[Key],
   ) {
     setForm((current) => ({ ...current, [key]: value }));
+
+    if (key === "name" || key === "categoryId") {
+      resetConflictFeedback();
+    }
 
     if (error) {
       setError(null);
@@ -106,6 +169,7 @@ function ItemFormTrigger({
           ? (nextItemCodes[categoryId] ?? current.code)
           : current.code,
     }));
+    resetConflictFeedback();
 
     if (error) {
       setError(null);
@@ -120,6 +184,16 @@ function ItemFormTrigger({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (exactDuplicate) {
+      setServerConflict({ duplicate: exactDuplicate });
+      return;
+    }
+
+    if (similarCandidates.length > 0 && !confirmSimilar) {
+      setServerConflict({ similar: similarCandidates });
+      return;
+    }
+
     const payload = {
       code: form.code,
       name: form.name,
@@ -129,6 +203,7 @@ function ItemFormTrigger({
       description: form.description,
       isActive: form.isActive,
       initialStock: Number(form.initialStock),
+      confirmSimilar: confirmSimilar && similarCandidates.length > 0,
     };
 
     if (!Number.isInteger(payload.minStock) || payload.minStock < 0) {
@@ -149,6 +224,20 @@ function ItemFormTrigger({
       if (result.ok) {
         closeDialog();
         router.refresh();
+        return;
+      }
+
+      if (result.duplicate) {
+        setServerConflict({ duplicate: result.duplicate });
+        setConfirmSimilar(false);
+        setError(null);
+        return;
+      }
+
+      if (result.needsConfirmation && result.similarItems) {
+        setServerConflict({ similar: result.similarItems });
+        setConfirmSimilar(false);
+        setError(null);
         return;
       }
 
@@ -178,7 +267,10 @@ function ItemFormTrigger({
       <dialog
         ref={dialogRef}
         aria-labelledby="barang-dialog-title"
-        onClose={() => setError(null)}
+        onClose={() => {
+          setError(null);
+          resetConflictFeedback();
+        }}
         onClick={(event) => {
           if (event.target === event.currentTarget && !isPending) {
             closeDialog();
@@ -293,6 +385,82 @@ function ItemFormTrigger({
                 className={fieldClassName}
               />
             </div>
+
+            {exactDuplicate ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-danger/25 bg-danger/5 px-3.5 py-3 text-sm leading-5"
+              >
+                <p className="font-semibold text-danger">
+                  Barang sudah terdaftar
+                </p>
+                <p className="mt-1 text-muted">
+                  <span className="font-semibold text-ink">
+                    {exactDuplicate.name}
+                  </span>{" "}
+                  (<span className="font-mono">{exactDuplicate.code}</span>)
+                  sudah ada di kategori {exactDuplicate.categoryName} dengan
+                  stok {exactDuplicate.stock} {exactDuplicate.unit}. Gunakan
+                  barang tersebut atau ubah nama barang.
+                </p>
+                <Link
+                  href={`/admin/barang/${exactDuplicate.id}`}
+                  className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-ink transition-colors hover:border-primary/30 hover:bg-primary-soft hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  Buka barang
+                  <span className="font-mono text-xs text-muted">
+                    {exactDuplicate.code}
+                  </span>
+                </Link>
+              </div>
+            ) : similarCandidates.length > 0 ? (
+              <div className="rounded-xl border border-warn/30 bg-warn/5 px-3.5 py-3 text-sm leading-5">
+                <p className="font-semibold text-ink">
+                  Nama mirip dengan barang yang sudah ada
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {similarCandidates.map((candidate) => (
+                    <li
+                      key={candidate.id}
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-5 text-muted"
+                    >
+                      <span>
+                        <span className="font-semibold text-ink">
+                          {candidate.name}
+                        </span>{" "}
+                        · <span className="font-mono">{candidate.code}</span> ·{" "}
+                        {candidate.categoryName} · stok {candidate.stock}{" "}
+                        {candidate.unit}
+                      </span>
+                      <Link
+                        href={`/admin/barang/${candidate.id}`}
+                        className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        Buka
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <label className="mt-3 flex items-start gap-2.5 text-xs leading-5 text-ink">
+                  <input
+                    type="checkbox"
+                    checked={confirmSimilar}
+                    onChange={(event) =>
+                      setConfirmSimilar(event.target.checked)
+                    }
+                    disabled={isPending}
+                    className="mt-0.5 size-4 accent-primary"
+                  />
+                  <span>
+                    Tetap simpan sebagai{" "}
+                    <span className="font-semibold">
+                      {isEdit ? "perubahan barang ini" : "barang baru"}
+                    </span>
+                    .
+                  </span>
+                </label>
+              </div>
+            ) : null}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -434,7 +602,11 @@ function ItemFormTrigger({
             </button>
             <button
               type="submit"
-              disabled={isPending}
+              disabled={
+                isPending ||
+                Boolean(exactDuplicate) ||
+                (similarCandidates.length > 0 && !confirmSimilar)
+              }
               className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-75"
             >
               {isPending ? (
@@ -455,21 +627,35 @@ function ItemFormTrigger({
 export function AddItemButton({
   categories,
   nextItemCodes,
+  itemCandidates,
 }: {
   categories: readonly CategoryRecord[];
   nextItemCodes: Readonly<Record<string, string>>;
+  itemCandidates: readonly ItemNameCandidate[];
 }) {
   return (
-    <ItemFormTrigger categories={categories} nextItemCodes={nextItemCodes} />
+    <ItemFormTrigger
+      categories={categories}
+      nextItemCodes={nextItemCodes}
+      itemCandidates={itemCandidates}
+    />
   );
 }
 
 export function EditItemButton({
   item,
   categories,
+  itemCandidates,
 }: {
   item: AdminInventoryItem;
   categories: readonly CategoryRecord[];
+  itemCandidates: readonly ItemNameCandidate[];
 }) {
-  return <ItemFormTrigger categories={categories} item={item} />;
+  return (
+    <ItemFormTrigger
+      categories={categories}
+      item={item}
+      itemCandidates={itemCandidates}
+    />
+  );
 }

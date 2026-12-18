@@ -1,5 +1,6 @@
 import { placeholderInventory } from "../src/data/inventory";
 import { placeholderEmployees } from "../src/data/employees";
+import { normalizeItemName } from "../src/lib/item-name";
 
 const SEED_CATEGORIES = [
   { slug: "atk", name: "ATK", codePrefix: "ATK" },
@@ -56,6 +57,7 @@ async function main() {
           id: item.id,
           code: item.code,
           name: item.name,
+          nameKey: normalizeItemName(item.name),
           categoryId,
           unit: item.unit,
           stock: item.stock,

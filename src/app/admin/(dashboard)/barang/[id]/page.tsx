@@ -9,7 +9,10 @@ import { requireAdminSession } from "@/lib/admin-auth";
 import { getCategories } from "@/lib/category-repository";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { getStockStatus } from "@/lib/inventory";
-import { getInventoryItemDetail } from "@/lib/inventory-repository";
+import {
+  getInventoryItemDetail,
+  getItemNameCandidates,
+} from "@/lib/inventory-repository";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -34,9 +37,10 @@ export default async function AdminBarangDetailPage({
   await requireAdminSession();
 
   const { id } = await params;
-  const [item, categories] = await Promise.all([
+  const [item, categories, itemCandidates] = await Promise.all([
     getInventoryItemDetail(id),
     getCategories(),
+    getItemNameCandidates(),
   ]);
 
   if (!item) {
@@ -81,7 +85,11 @@ export default async function AdminBarangDetailPage({
               stock: item.stock,
             }}
           />
-          <EditItemButton item={item} categories={categories} />
+          <EditItemButton
+            item={item}
+            categories={categories}
+            itemCandidates={itemCandidates}
+          />
         </div>
       </div>
 

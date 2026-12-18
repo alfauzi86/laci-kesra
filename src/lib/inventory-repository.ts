@@ -4,6 +4,11 @@ import { DomainError } from "@/lib/errors";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import type { InventoryItem } from "@/lib/inventory";
 import { getNextItemCode, normalizeItemCode } from "@/lib/item-code";
+import {
+  findItemNameConflicts,
+  normalizeItemName,
+  type ItemNameCandidate,
+} from "@/lib/item-name";
 import { prisma } from "@/lib/prisma";
 
 const itemWithCategory = {
@@ -56,6 +61,51 @@ export async function getInventoryItems(): Promise<InventoryItem[]> {
 export type AdminInventoryItem = InventoryItem & {
   categoryId: string;
 };
+
+const itemNameCandidateSelect = {
+  id: true,
+  code: true,
+  name: true,
+  categoryId: true,
+  unit: true,
+  stock: true,
+  isActive: true,
+  category: { select: { name: true } },
+} as const;
+
+type ItemNameCandidateRow = {
+  id: string;
+  code: string;
+  name: string;
+  categoryId: string;
+  unit: string;
+  stock: number;
+  isActive: boolean;
+  category: { name: string };
+};
+
+function mapItemNameCandidate(row: ItemNameCandidateRow): ItemNameCandidate {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    categoryId: row.categoryId,
+    categoryName: row.category.name,
+    unit: row.unit,
+    stock: row.stock,
+    isActive: row.isActive,
+  };
+}
+
+/** Daftar ringan barang untuk deteksi nama ganda di formulir admin. */
+export async function getItemNameCandidates(): Promise<ItemNameCandidate[]> {
+  const items = await prisma.item.findMany({
+    orderBy: [{ name: "asc" }, { code: "asc" }],
+    select: itemNameCandidateSelect,
+  });
+
+  return items.map(mapItemNameCandidate);
+}
 
 /** Semua barang (aktif dan nonaktif) untuk halaman admin. */
 export async function getAdminInventoryItems(): Promise<AdminInventoryItem[]> {
@@ -127,6 +177,12 @@ export type InventoryItemInput = {
   initialStock: number;
 };
 
+export type ItemMutationResult =
+  | { status: "created"; id: string }
+  | { status: "updated"; id: string }
+  | { status: "duplicate"; existing: ItemNameCandidate }
+  | { status: "needsConfirmation"; similar: ItemNameCandidate[] };
+
 function isUniqueConstraintError(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -134,74 +190,116 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
-export async function createInventoryItem(input: InventoryItemInput) {
+function mergeUniqueCandidates(
+  first: readonly ItemNameCandidate[],
+  second: readonly ItemNameCandidate[],
+): ItemNameCandidate[] {
+  const seen = new Set<string>();
+  const merged: ItemNameCandidate[] = [];
+
+  for (const item of [...first, ...second]) {
+    if (seen.has(item.id)) {
+      continue;
+    }
+
+    seen.add(item.id);
+    merged.push(item);
+  }
+
+  return merged;
+}
+
+export async function createInventoryItem(
+  input: InventoryItemInput,
+  options: { confirmSimilar?: boolean } = {},
+): Promise<ItemMutationResult> {
   const submittedCode = normalizeItemCode(input.code);
-  const maxAttempts = submittedCode ? 1 : 3;
+  const nameKey = normalizeItemName(input.name);
+  const maxAttempts = 3;
+
+  if (!nameKey) {
+    throw new DomainError("Nama barang wajib diisi.");
+  }
 
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await prisma.$transaction(async (tx) => {
-        const category = await tx.category.findUnique({
-          where: { id: input.categoryId },
-          select: { id: true, codePrefix: true },
-        });
+      return await prisma.$transaction(
+        async (tx): Promise<ItemMutationResult> => {
+          const category = await tx.category.findUnique({
+            where: { id: input.categoryId },
+            select: { id: true, codePrefix: true },
+          });
 
-        if (!category) {
-          throw new DomainError("Kategori barang tidak ditemukan.");
-        }
+          if (!category) {
+            throw new DomainError("Kategori barang tidak ditemukan.");
+          }
 
-        let code = submittedCode;
+          const existingItems = await tx.item.findMany({
+            orderBy: { code: "asc" },
+            select: itemNameCandidateSelect,
+          });
+          const candidates = existingItems.map(mapItemNameCandidate);
+          let code = submittedCode;
 
-        if (code) {
-          const existingCode = await tx.item.findUnique({
-            where: { code },
+          if (code) {
+            if (existingItems.some((item) => item.code === code)) {
+              throw new DomainError(`Kode barang "${code}" sudah digunakan.`);
+            }
+          } else {
+            code = getNextItemCode(
+              category.codePrefix,
+              existingItems.map((item) => item.code),
+            );
+          }
+
+          const conflicts = findItemNameConflicts(candidates, {
+            name: input.name,
+            categoryId: input.categoryId,
+          });
+
+          if (conflicts.exact.length > 0) {
+            return { status: "duplicate", existing: conflicts.exact[0] };
+          }
+
+          const similar = mergeUniqueCandidates(
+            conflicts.sameNameOtherCategory,
+            conflicts.similar,
+          );
+
+          if (similar.length > 0 && !options.confirmSimilar) {
+            return { status: "needsConfirmation", similar };
+          }
+
+          const created = await tx.item.create({
+            data: {
+              code,
+              name: input.name,
+              nameKey,
+              categoryId: input.categoryId,
+              unit: input.unit,
+              stock: input.initialStock,
+              minStock: input.minStock,
+              description: input.description || null,
+              isActive: input.isActive,
+              stockMovements:
+                input.initialStock > 0
+                  ? {
+                      create: {
+                        tipe: "MASUK",
+                        jumlah: input.initialStock,
+                        catatan: "Stok awal saat barang ditambahkan",
+                      },
+                    }
+                  : undefined,
+            },
             select: { id: true },
           });
 
-          if (existingCode) {
-            throw new DomainError(`Kode barang "${code}" sudah digunakan.`);
-          }
-        } else {
-          const existingItems = await tx.item.findMany({
-            select: { code: true },
-          });
-
-          code = getNextItemCode(
-            category.codePrefix,
-            existingItems.map((item) => item.code),
-          );
-        }
-
-        return tx.item.create({
-          data: {
-            code,
-            name: input.name,
-            categoryId: input.categoryId,
-            unit: input.unit,
-            stock: input.initialStock,
-            minStock: input.minStock,
-            description: input.description || null,
-            isActive: input.isActive,
-            stockMovements:
-              input.initialStock > 0
-                ? {
-                    create: {
-                      tipe: "MASUK",
-                      jumlah: input.initialStock,
-                      catatan: "Stok awal saat barang ditambahkan",
-                    },
-                  }
-                : undefined,
-          },
-          select: { id: true },
-        });
-      });
+          return { status: "created", id: created.id };
+        },
+      );
     } catch (error) {
-      if (
-        !submittedCode &&
-        isUniqueConstraintError(error) &&
-        attempt < maxAttempts
-      ) {
+      if (isUniqueConstraintError(error) && attempt < maxAttempts) {
         continue;
       }
 
@@ -218,52 +316,104 @@ export type UpdateInventoryItemInput = Omit<
 export async function updateInventoryItem(
   id: string,
   input: UpdateInventoryItemInput,
-) {
+  options: { confirmSimilar?: boolean } = {},
+): Promise<ItemMutationResult> {
   const code = normalizeItemCode(input.code);
+  const nameKey = normalizeItemName(input.name);
+  const maxAttempts = 2;
 
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.item.findUnique({
-      where: { id },
-      select: { id: true },
-    });
+  if (!nameKey) {
+    throw new DomainError("Nama barang wajib diisi.");
+  }
 
-    if (!existing) {
-      throw new DomainError("Barang tidak ditemukan.");
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await prisma.$transaction(
+        async (tx): Promise<ItemMutationResult> => {
+          const existing = await tx.item.findUnique({
+            where: { id },
+            select: { id: true, nameKey: true, categoryId: true },
+          });
+
+          if (!existing) {
+            throw new DomainError("Barang tidak ditemukan.");
+          }
+
+          const category = await tx.category.findUnique({
+            where: { id: input.categoryId },
+            select: { id: true },
+          });
+
+          if (!category) {
+            throw new DomainError("Kategori barang tidak ditemukan.");
+          }
+
+          const existingItems = await tx.item.findMany({
+            orderBy: { code: "asc" },
+            select: itemNameCandidateSelect,
+          });
+          const candidates = existingItems.map(mapItemNameCandidate);
+
+          if (
+            existingItems.some(
+              (item) => item.id !== id && item.code === code,
+            )
+          ) {
+            throw new DomainError(`Kode barang "${code}" sudah digunakan.`);
+          }
+
+          const conflicts = findItemNameConflicts(candidates, {
+            name: input.name,
+            categoryId: input.categoryId,
+            excludeId: id,
+          });
+
+          if (conflicts.exact.length > 0) {
+            return { status: "duplicate", existing: conflicts.exact[0] };
+          }
+
+          const similar = mergeUniqueCandidates(
+            conflicts.sameNameOtherCategory,
+            conflicts.similar,
+          );
+          const identityUnchanged =
+            existing.categoryId === input.categoryId &&
+            existing.nameKey === nameKey;
+
+          if (
+            similar.length > 0 &&
+            !identityUnchanged &&
+            !options.confirmSimilar
+          ) {
+            return { status: "needsConfirmation", similar };
+          }
+
+          const updated = await tx.item.update({
+            where: { id },
+            data: {
+              code,
+              name: input.name,
+              nameKey,
+              categoryId: input.categoryId,
+              unit: input.unit,
+              minStock: input.minStock,
+              description: input.description || null,
+              isActive: input.isActive,
+            },
+            select: { id: true },
+          });
+
+          return { status: "updated", id: updated.id };
+        },
+      );
+    } catch (error) {
+      if (isUniqueConstraintError(error) && attempt < maxAttempts) {
+        continue;
+      }
+
+      throw error;
     }
-
-    const [duplicateCode, category] = await Promise.all([
-      tx.item.findFirst({
-        where: { code, id: { not: id } },
-        select: { id: true },
-      }),
-      tx.category.findUnique({
-        where: { id: input.categoryId },
-        select: { id: true },
-      }),
-    ]);
-
-    if (duplicateCode) {
-      throw new DomainError(`Kode barang "${code}" sudah digunakan.`);
-    }
-
-    if (!category) {
-      throw new DomainError("Kategori barang tidak ditemukan.");
-    }
-
-    return tx.item.update({
-      where: { id },
-      data: {
-        code,
-        name: input.name,
-        categoryId: input.categoryId,
-        unit: input.unit,
-        minStock: input.minStock,
-        description: input.description || null,
-        isActive: input.isActive,
-      },
-      select: { id: true },
-    });
-  });
+  }
 }
 
 export type StockAdjustmentType = "MASUK" | "KELUAR" | "PENYESUAIAN";

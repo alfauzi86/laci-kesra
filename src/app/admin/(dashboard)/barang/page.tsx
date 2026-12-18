@@ -19,6 +19,7 @@ import {
 } from "@/lib/inventory";
 import { getAdminInventoryItems } from "@/lib/inventory-repository";
 import { buildNextItemCodeMap } from "@/lib/item-code";
+import type { ItemNameCandidate } from "@/lib/item-name";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -76,6 +77,16 @@ export default async function AdminBarangPage({
   ]);
   const filters = parseDashboardFilters(params, categories);
   const nextItemCodes = buildNextItemCodeMap(categories, items);
+  const itemCandidates: ItemNameCandidate[] = items.map((item) => ({
+    id: item.id,
+    code: item.code,
+    name: item.name,
+    categoryId: item.categoryId,
+    categoryName: item.categoryName,
+    unit: item.unit,
+    stock: item.stock,
+    isActive: item.isActive,
+  }));
   const filtered = filterInventory(items, filters);
   const pageParam = Number(firstValue(params.halaman));
   const pageSize = 10;
@@ -101,7 +112,11 @@ export default async function AdminBarangPage({
             Kelola data barang, kategori, dan pergerakan stok.
           </p>
         </div>
-        <AddItemButton categories={categories} nextItemCodes={nextItemCodes} />
+        <AddItemButton
+          categories={categories}
+          nextItemCodes={nextItemCodes}
+          itemCandidates={itemCandidates}
+        />
       </div>
 
       <form
@@ -265,7 +280,11 @@ export default async function AdminBarangPage({
                           stock: item.stock,
                         }}
                       />
-                      <EditItemButton item={item} categories={categories} />
+                      <EditItemButton
+                        item={item}
+                        categories={categories}
+                        itemCandidates={itemCandidates}
+                      />
                     </div>
                   </li>
                 );

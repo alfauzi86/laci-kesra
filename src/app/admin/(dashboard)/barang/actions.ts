@@ -8,12 +8,17 @@ import {
   adjustInventoryStock,
   createInventoryItem,
   updateInventoryItem,
+  type ItemMutationResult,
   type StockAdjustmentType,
 } from "@/lib/inventory-repository";
+import type { ItemNameCandidate } from "@/lib/item-name";
 
 export type BarangActionState = {
   ok: boolean;
   error?: string;
+  duplicate?: ItemNameCandidate;
+  needsConfirmation?: boolean;
+  similarItems?: ItemNameCandidate[];
 };
 
 function toActionError(error: unknown, fallback: string): BarangActionState {
@@ -35,7 +40,28 @@ export type BarangInputPayload = {
   description: string;
   isActive: boolean;
   initialStock: number;
+  confirmSimilar?: boolean;
 };
+
+function toMutationActionState(result: ItemMutationResult): BarangActionState {
+  if (result.status === "duplicate") {
+    return {
+      ok: false,
+      error: `Nama barang "${result.existing.name}" sudah terdaftar di kategori ${result.existing.categoryName} dengan kode ${result.existing.code}.`,
+      duplicate: result.existing,
+    };
+  }
+
+  if (result.status === "needsConfirmation") {
+    return {
+      ok: false,
+      needsConfirmation: true,
+      similarItems: result.similar,
+    };
+  }
+
+  return { ok: true };
+}
 
 function validateItemPayload(
   input: BarangInputPayload,
@@ -102,16 +128,24 @@ export async function tambahBarangAction(
   }
 
   try {
-    await createInventoryItem({
-      code: (input.code ?? "").trim(),
-      name: input.name.trim(),
-      categoryId: input.categoryId,
-      unit: input.unit.trim(),
-      minStock: input.minStock,
-      description: input.description.trim(),
-      isActive: input.isActive,
-      initialStock: input.initialStock,
-    });
+    const result = await createInventoryItem(
+      {
+        code: (input.code ?? "").trim(),
+        name: input.name.trim(),
+        categoryId: input.categoryId,
+        unit: input.unit.trim(),
+        minStock: input.minStock,
+        description: input.description.trim(),
+        isActive: input.isActive,
+        initialStock: input.initialStock,
+      },
+      { confirmSimilar: Boolean(input.confirmSimilar) },
+    );
+
+    if (!result || result.status !== "created") {
+      return toMutationActionState(result);
+    }
+
     updateTag(CACHE_TAGS.inventory);
     return { ok: true };
   } catch (error) {
@@ -135,15 +169,24 @@ export async function ubahBarangAction(
   }
 
   try {
-    await updateInventoryItem(id, {
-      code: input.code,
-      name: input.name.trim(),
-      categoryId: input.categoryId,
-      unit: input.unit.trim(),
-      minStock: input.minStock,
-      description: input.description.trim(),
-      isActive: input.isActive,
-    });
+    const result = await updateInventoryItem(
+      id,
+      {
+        code: input.code,
+        name: input.name.trim(),
+        categoryId: input.categoryId,
+        unit: input.unit.trim(),
+        minStock: input.minStock,
+        description: input.description.trim(),
+        isActive: input.isActive,
+      },
+      { confirmSimilar: Boolean(input.confirmSimilar) },
+    );
+
+    if (!result || result.status !== "updated") {
+      return toMutationActionState(result);
+    }
+
     updateTag(CACHE_TAGS.inventory);
     return { ok: true };
   } catch (error) {
